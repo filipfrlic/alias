@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Alias</string>
+    <string name="tagline">Igra riječima</string>
+
+    <string name="new_game">Nova igra</string>
+    <string name="resume_game">Nastavi igru</string>
+    <string name="teams">Timovi</string>
+    <string name="add_team">Dodaj tim</string>
+    <string name="start_game">Pokreni igru</string>
+    <string name="settings">Postavke</string>
+    <string name="points_to_win">Bodovi za pobjedu</string>
+    <string name="round_duration">Trajanje runde</string>
+    <string name="word_difficulty">Težina riječi</string>
+    <string name="difficulty_easy">Lako</string>
+    <string name="difficulty_medium">Srednje</string>
+    <string name="difficulty_hard">Teško</string>
+    <string name="difficulty_mixed">Miješano</string>
+    <string name="skip_penalty">Kazna za preskakanje</string>
+    <string name="save">Spremi</string>
+    <string name="explains">Objašnjava</string>
+    <string name="guesses">Pogađa</string>
+    <string name="go">Kreni</string>
+    <string name="skip">Preskoči</string>
+    <string name="correct">Točno</string>
+    <string name="round_over">Runda gotova</string>
+    <string name="continue_">Nastavi</string>
+    <string name="game_over">Igra je gotova!</string>
+    <string name="winner">Pobjednik</string>
+    <string name="rematch">Nova igra (isti timovi)</string>
+    <string name="home">Početni ekran</string>
+    <string name="team_name">Ime tima</string>
+    <string name="player_1">Igrač 1</string>
+    <string name="player_2">Igrač 2</string>
+    <string name="team">Tim</string>
+    <string name="abandon">Odustani</string>
+    <string name="abandon_title">Odustati od igre?</string>
+    <string name="abandon_message">Napredak trenutne igre bit će izgubljen.</string>
+    <string name="abandon_confirm">Da, odustani</string>
+    <string name="abandon_cancel">Ne</string>
+
+    <string name="round_n">Runda %1$d</string>
+    <string name="seconds_format">%1$d s</string>
+    <string name="seconds_left">%1$d sekundi</string>
+    <string name="default_team_name">Tim %1$d</string>
+    <string name="cd_back">Natrag</string>
+    <string name="cd_settings">Postavke</string>
+    <string name="cd_remove_team">Ukloni tim</string>
+    <string name="cd_abandon">Odustani</string>
+</resources>
