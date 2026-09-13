@@ -23,7 +23,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +64,9 @@ private const val GlowAlpha = 0.35f
 /** Number of concentric passes used to fake a blur for the outer glow. */
 private const val GlowLayers = 6
 
+/** Sum of the linear layer weights 1..[GlowLayers], used to normalise the glow alphas. */
+private const val GlowWeightSum = GlowLayers * (GlowLayers + 1) / 2f
+
 /**
  * Pill button with a rotating sweep-gradient ring and a soft outer glow.
  *
@@ -87,8 +92,13 @@ fun GlowButton(
     )
 
     val ringed = variant != GlowVariant.Ghost
-    // Disabled buttons hold still: no infinite transition is subscribed at all.
-    val angle = if (ringed && enabled) rotatingRingAngle() else 0f
+    // Held as State and only unwrapped inside drawBehind: reading .value here would make every
+    // enabled button recompose once per frame. Disabled buttons subscribe to no transition at all.
+    val angle: State<Float> = if (ringed && enabled) {
+        rotatingRingAngle()
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
 
     val accent = variant.accentColor()
     val ringBrushColors = remember(variant) { variant.ringStops() }
@@ -115,7 +125,7 @@ fun GlowButton(
                     Modifier.drawBehind {
                         drawRotatingRing(
                             colors = ringBrushColors,
-                            angleDegrees = angle,
+                            angleDegrees = angle.value,
                             ringWidthPx = RingWidth.toPx(),
                             fill = AliasColors.Surface,
                         )
@@ -163,11 +173,14 @@ private fun GlowVariant.ringStops(): List<Color> {
     return listOf(base, highlight, Color.Transparent, highlight, base)
 }
 
-/** 0..360° over [RingRotationMillis], linear, forever. */
+/**
+ * 0..360° over [RingRotationMillis], linear, forever. Returns the [State] rather than the value so
+ * the caller can defer the read to the draw phase.
+ */
 @Composable
-private fun rotatingRingAngle(): Float {
+private fun rotatingRingAngle(): State<Float> {
     val transition = rememberInfiniteTransition(label = "GlowButtonRing")
-    val angle by transition.animateFloat(
+    return transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
@@ -176,7 +189,6 @@ private fun rotatingRingAngle(): Float {
         ),
         label = "GlowButtonRingAngle",
     )
-    return angle
 }
 
 /**
@@ -210,19 +222,25 @@ private fun DrawScope.drawRotatingRing(
 
 /**
  * Soft halo behind the pill. `Modifier.blur` needs API 31, so the falloff is faked with a handful of
- * increasingly large, increasingly transparent rounded rects.
+ * increasingly large, increasingly transparent rounded rects, drawn outermost first.
+ *
+ * Layer alphas are linear weights normalised by [GlowWeightSum], so they total [GlowAlpha] and no
+ * layer is drawn fully transparent. Alpha composites multiplicatively rather than additively, so the
+ * accumulated opacity nearest the pill lands a little under [GlowAlpha] — close enough for a glow.
  */
 private fun DrawScope.drawOuterGlow(color: Color, spreadPx: Float) {
     for (layer in GlowLayers downTo 1) {
         val fraction = layer / GlowLayers.toFloat()
         val inflate = spreadPx * fraction
         val height = size.height + inflate * 2f
+        // Outermost layer (largest inflate) gets the smallest weight.
+        val weight = (GlowLayers - layer + 1).toFloat()
         drawRoundRect(
             color = color,
             topLeft = Offset(-inflate, -inflate),
             size = Size(size.width + inflate * 2f, height),
             cornerRadius = CornerRadius(height / 2f),
-            alpha = GlowAlpha * (1f - fraction) / GlowLayers,
+            alpha = GlowAlpha * weight / GlowWeightSum,
         )
     }
 }

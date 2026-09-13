@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,11 +46,15 @@ fun ScoreBoard(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         teams.forEach { team ->
-            ScoreBoardRow(
-                team = team,
-                target = target,
-                highlighted = team.id == highlightTeamId,
-            )
+            // Keyed so the bar's animation state follows the team across reorders instead of
+            // staying pinned to the slot index.
+            key(team.id) {
+                ScoreBoardRow(
+                    team = team,
+                    target = target,
+                    highlighted = team.id == highlightTeamId,
+                )
+            }
         }
     }
 }
@@ -103,8 +108,8 @@ private fun ScoreBoardRow(
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
-                        // A width fraction of 0 still needs to render the rounded cap, so the bar is
-                        // measured manually rather than with fillMaxWidth(fraction).
+                        // Measured manually rather than with fillMaxWidth(fraction) because a bouncy
+                        // spring overshoots past 1f, which fillMaxWidth(fraction) rejects.
                         .barWidth(animatedFraction)
                         .background(teamColor, CircleShape),
                 )
@@ -121,8 +126,8 @@ private fun ScoreBoardRow(
 }
 
 /**
- * Lays the fill out at [fraction] of the incoming max width, clamping to zero so an overshooting
- * bouncy spring never produces a negative or oversized bar.
+ * Lays the fill out at [fraction] of the incoming max width, clamping so an overshooting bouncy
+ * spring (which can swing past 1f and below 0f) never produces a negative or oversized bar.
  */
 private fun Modifier.barWidth(fraction: Float): Modifier = layout { measurable, constraints ->
     val maxWidth = constraints.maxWidth

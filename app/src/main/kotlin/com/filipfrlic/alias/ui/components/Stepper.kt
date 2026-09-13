@@ -56,8 +56,10 @@ fun Stepper(
     increaseContentDescription: String = "+",
     modifier: Modifier = Modifier,
 ) {
-    val canDecrease = value - step >= range.first
-    val canIncrease = value + step <= range.last
+    // Enabled whenever there is any headroom left, not a whole step: a value that sits off-step
+    // still has somewhere to go, and the click coerces it back into range.
+    val canDecrease = value > range.first
+    val canIncrease = value < range.last
 
     Row(
         modifier = modifier.fillMaxWidth(),

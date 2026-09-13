@@ -18,11 +18,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -75,23 +78,28 @@ fun CountdownRing(
         label = "CountdownSweep",
     )
 
+    // Held as State and unwrapped inside graphicsLayer, so the pulse never recomposes this node.
     // Only subscribe to an infinite transition while it is actually needed.
-    val pulse = if (urgent) urgentPulseScale() else 1f
+    val pulse: State<Float> = if (urgent) urgentPulseScale() else remember { mutableFloatStateOf(1f) }
     val progressColor = if (urgent) AliasColors.Skip else AliasColors.PrimaryGlow
 
     Box(
-        modifier = Modifier
-            .size(DefaultRingSize)
-            .then(modifier)
+        // The caller's modifier stays outermost, so an explicit size wins; the default only applies
+        // as a minimum when the caller gave no size of its own.
+        modifier = modifier
+            .defaultMinSize(minWidth = DefaultRingSize, minHeight = DefaultRingSize)
             .graphicsLayer {
-                scaleX = pulse
-                scaleY = pulse
+                val scale = pulse.value
+                scaleX = scale
+                scaleY = scale
             }
             // Merged so the centre number is announced once, as this description.
             .semantics(mergeDescendants = true) { contentDescription = "$secondsLeft" },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        // matchParentSize paints across the resolved box without inflating it, which fillMaxSize
+        // would do when the incoming max constraints are larger than the ring.
+        Canvas(modifier = Modifier.matchParentSize()) {
             val strokePx = RingStroke.toPx()
             val inset = strokePx / 2f
             val arcSize = Size(size.width - strokePx, size.height - strokePx)
@@ -138,11 +146,14 @@ fun CountdownRing(
     }
 }
 
-/** 1f..[UrgentPulseScale] heartbeat while the timer is running out. */
+/**
+ * 1f..[UrgentPulseScale] heartbeat while the timer is running out. Returns the [State] rather than
+ * the value so the caller can defer the read to the layer phase.
+ */
 @Composable
-private fun urgentPulseScale(): Float {
+private fun urgentPulseScale(): State<Float> {
     val transition = rememberInfiniteTransition(label = "CountdownUrgentPulse")
-    val scale by transition.animateFloat(
+    return transition.animateFloat(
         initialValue = 1f,
         targetValue = UrgentPulseScale,
         animationSpec = infiniteRepeatable(
@@ -151,7 +162,6 @@ private fun urgentPulseScale(): Float {
         ),
         label = "CountdownUrgentPulseScale",
     )
-    return scale
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFF0F0A1E)
@@ -165,7 +175,9 @@ private fun CountdownRingPreview() {
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Left: no caller size, so the 160.dp default minimum applies.
             CountdownRing(secondsLeft = 45, totalSeconds = 60)
+            // Right: the caller's size must win over the default and render at exactly 120.dp.
             CountdownRing(secondsLeft = 3, totalSeconds = 60, modifier = Modifier.size(120.dp))
         }
     }

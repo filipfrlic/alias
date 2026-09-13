@@ -11,12 +11,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
 import com.filipfrlic.alias.domain.model.Team
 import com.filipfrlic.alias.ui.theme.AliasColors
@@ -34,16 +35,21 @@ fun TeamAvatar(
     modifier: Modifier = Modifier,
 ) {
     val color = TeamColors[team.colorIndex.mod(TeamColors.size)]
+    // Converted through Density so the glyph keeps its proportion of the disc instead of growing
+    // with the user's font scale and spilling out of the circle.
+    val emojiSize = with(LocalDensity.current) { (size * EmojiSizeRatio).toSp() }
     Box(
         modifier = modifier
             .size(size)
             .background(color, CircleShape)
-            .border(size * 0.05f, AliasColors.OnBackground.copy(alpha = 0.14f), CircleShape),
+            .border(size * 0.05f, AliasColors.OnBackground.copy(alpha = 0.14f), CircleShape)
+            // Decorative: the team name is always rendered next to it by the caller.
+            .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = team.emoji,
-            style = TextStyle(fontSize = (size.value * EmojiSizeRatio).sp, textAlign = TextAlign.Center),
+            style = TextStyle(fontSize = emojiSize, textAlign = TextAlign.Center),
             maxLines = 1,
         )
     }
