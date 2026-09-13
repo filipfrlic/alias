@@ -54,7 +54,7 @@ data class Word(val text: String, val category: String, val difficulty: Int)
     val roundWords: List<RoundWord>,
 ) {
     val currentTeam: Team get() = teams[currentTeamIndex]
-    val roundNumber: Int get() = teams.maxOf { it.turnsPlayed } + 1
+    val roundNumber: Int get() = teams.minOf { it.turnsPlayed } + 1
 }
 
 val TeamEmojis: List<String> = listOf("🦊", "🐼", "🦁", "🐸", "🦄", "🐙", "🐯", "🐧")

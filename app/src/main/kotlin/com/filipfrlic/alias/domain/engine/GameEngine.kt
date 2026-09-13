@@ -55,7 +55,7 @@ object GameEngine {
     /** Records currentWord with the flag, draws the next word. Only valid in PLAYING. */
     fun markWord(state: GameState, correct: Boolean): GameState {
         check(state.phase == GamePhase.PLAYING) { "markWord requires PLAYING phase" }
-        val word = state.currentWord!!
+        val word = checkNotNull(state.currentWord)
         val recorded = state.copy(roundWords = state.roundWords + RoundWord(word, correct))
         val (nextWord, drawn) = WordDeck.draw(recorded)
         return drawn.copy(currentWord = nextWord)
@@ -64,7 +64,7 @@ object GameEngine {
     /** Records currentWord as correct=false, currentWord=null, phase REVIEW. */
     fun timeUp(state: GameState): GameState {
         check(state.phase == GamePhase.PLAYING) { "timeUp requires PLAYING phase" }
-        val word = state.currentWord!!
+        val word = checkNotNull(state.currentWord)
         return state.copy(
             roundWords = state.roundWords + RoundWord(word, false),
             currentWord = null,
@@ -73,8 +73,7 @@ object GameEngine {
     }
 
     fun toggleReviewWord(state: GameState, index: Int): GameState {
-        val updated = state.roundWords.toMutableList()
-        updated[index] = updated[index].copy(correct = !updated[index].correct)
+        val updated = state.roundWords.mapIndexed { i, w -> if (i == index) w.copy(correct = !w.correct) else w }
         return state.copy(roundWords = updated)
     }
 
@@ -96,7 +95,7 @@ object GameEngine {
             turnsPlayed = current.turnsPlayed + 1,
             explainerIsPlayer1 = !current.explainerIsPlayer1,
         )
-        val teams = state.teams.toMutableList().apply { this[state.currentTeamIndex] = updatedTeam }
+        val teams = state.teams.mapIndexed { i, t -> if (i == state.currentTeamIndex) updatedTeam else t }
         val nextIndex = (state.currentTeamIndex + 1) % teams.size
         val phase = if (isGameOver(teams, state.settings)) GamePhase.GAME_OVER else GamePhase.TURN_INTRO
         return state.copy(

@@ -90,6 +90,7 @@ class GameEngineTest {
     @Test fun `applyReview wraps to first team after last`() {
         var s = start()
         s = GameEngine.applyReview(GameEngine.timeUp(GameEngine.startTurn(s)))
+        assertEquals(1, s.roundNumber) // team 1 hasn't played its first turn yet
         s = GameEngine.applyReview(GameEngine.timeUp(GameEngine.startTurn(s)))
         assertEquals(0, s.currentTeamIndex)
         assertEquals(2, s.roundNumber)
