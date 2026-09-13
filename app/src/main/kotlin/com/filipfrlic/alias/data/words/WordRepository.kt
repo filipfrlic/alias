@@ -23,6 +23,8 @@ class RawResourceWordSource(
 
 class WordRepository(private val source: WordSource) {
     private val mutex = Mutex()
+
+    @Volatile
     private var cache: List<Word>? = null
 
     /** Loads and caches all words (distinct by text, case-insensitive; first occurrence wins). */
