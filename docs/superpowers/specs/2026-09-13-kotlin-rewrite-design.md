@@ -1,7 +1,7 @@
 # Alias: Kotlin rewrite design
 
 Date: 2026-09-13
-Status: awaiting approval
+Status: approved 2026-09-13; implemented on branch `kotlin-rewrite` (2026-09-14)
 
 ## 1. Why
 
@@ -70,7 +70,7 @@ Changed or added (each is small and in the spirit of the original):
 | Names | Empty team name defaults to "Tim N", empty player to "Igrač 1/2". Each team gets a colour and an emoji avatar. |
 | Play input | Buttons plus swipe gestures (right = točno, left = preskoči). |
 | Pre-round countdown | 3-2-1 overlay before the timer starts. |
-| Haptics | Light tick on correct / skip, stronger pulses in the last 5 seconds. Uses `HapticFeedback`, no VIBRATE permission needed. |
+| Haptics | A confirming `LongPress` pulse on correct / skip and a lighter `TextHandleMove` tick each second during the last 5 seconds. Uses `HapticFeedback`, no VIBRATE permission needed. (Mapping chosen during implementation: the mark is the event worth a firm confirmation; the countdown ticks stay subtle.) |
 | Game over | "Nova igra (isti timovi)" and "Početni ekran". |
 
 Explicitly out of scope: sound effects, custom word packs, multi-language
@@ -91,8 +91,8 @@ word lists, iOS, online features, tablets/landscape layouts.
 ## 5. Tech stack
 
 - Kotlin 2.x, Gradle Kotlin DSL, version catalog, AGP 8.x.
-- `compileSdk 36`, `targetSdk 36`, `minSdk 24` (matches the Expo app so no
-  current installer is dropped).
+- `compileSdk 37` (Android 17; required by current AndroidX), `targetSdk 36`,
+  `minSdk 24` (matches the Expo app so no current installer is dropped).
 - Jetpack Compose with Material 3, Navigation Compose with type-safe
   serializable routes, `SharedTransitionLayout` for shared elements.
 - ViewModel + `StateFlow`, coroutines. No DI framework; one hand-written
@@ -145,8 +145,8 @@ app/src/test/                           engine, deck, repositories, word list
 app/src/androidTest/                    happy-path UI flow
 ```
 
-Data flow: screens observe a single `GameViewModel.state: StateFlow<GameState>`
-scoped to the game navigation graph. Every user action calls one engine
+Data flow: screens observe a single `GameViewModel.state: StateFlow<GameState?>`
+scoped to the Activity (one game at a time; `abandon()` clears it on every exit). Every user action calls one engine
 function that returns a new immutable `GameState`; the ViewModel stores it and
 `GameStateRepository` persists it. Navigation is driven by `GameState.phase`.
 
@@ -177,8 +177,8 @@ Direction: bold, playful, high contrast. Keep the brand purple from the icon.
   electric violet `#7C3AED` with a lighter `#A78BFA` for glow, correct mint
   `#34D399`, skip coral `#FB7185`, text `#F5F3FF` / `#B8B0D0`. Team colours:
   a fixed set of 8 saturated hues.
-- Typography: bundled OFL fonts. Display: Fredoka (rounded, matches the
-  icon's wordmark). Body: Inter. Words in play render at 56 to 72 sp with
+- Typography: bundled OFL display font Fredoka (rounded, matches the icon's
+  wordmark); body text uses the platform sans (Inter was dropped to save 900 KB). Words in play render at 56 to 72 sp with
   auto-shrink for long words.
 - Signature component `GlowButton`: rounded pill, rotating conic gradient
   border drawn with `Brush.sweepGradient` inside `drawBehind` (replaces the
@@ -211,8 +211,9 @@ Per screen:
 6. **Game over**: podium bars grow from 0 with springs, winner name scales in,
    Canvas confetti burst for 3 seconds (custom particle system, no library).
 
-Screen transitions: horizontal slide + fade forward, reverse on back;
-shared-element transition of the team name from Turn intro into Play.
+Screen transitions: horizontal slide + fade forward, reverse on back.
+(A shared-element transition of the team name from Turn intro into Play was
+planned but dropped: the 3-2-1 overlay already bridges the two screens.)
 
 ## 8. Word list
 
