@@ -11,7 +11,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -72,7 +72,12 @@ private val WinnerAvatarSize = 96.dp
 private const val WinnerGlowRadiusRatio = 2.4f
 private const val WinnerGlowAlpha = 0.35f
 
-private const val MaxPodiumTeams = 8
+/**
+ * Only the top four teams get a bar. Beyond that the columns get too narrow at 360.dp to hold a
+ * 40.dp avatar and a score side by side, so the rest of the field is listed underneath instead.
+ */
+private const val PodiumColumnCount = 4
+
 private val PodiumSpacing = 12.dp
 private val PodiumAvatarSize = 40.dp
 private val PodiumAvatarGap = 8.dp
@@ -84,21 +89,24 @@ private val PodiumBarMinHeight = 6.dp
 /** Slack above the tallest bar so the bouncy spring's overshoot is not cut off. */
 private val PodiumBounceHeadroom = 24.dp
 
+/** Fixed, so the bars rise off a common baseline instead of pushing the labels down as they grow. */
+private val PodiumStageHeight = PodiumAvatarSize + PodiumAvatarGap + PodiumBarMaxHeight + PodiumBounceHeadroom
+
 private const val PodiumStaggerMillis = 120L
 private const val PodiumBarWidthRatio = 0.8f
 
 private val PodiumBarShape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
 
-/** Column width at which the score number still fits at the full `titleLarge` size. */
-private val ScoreFullWidth = 48.dp
-private const val MinScoreScale = 0.6f
+private val RankAvatarSize = 28.dp
+private val RankNumberWidth = 24.dp
 
 /**
- * Final screen of a match: the winner, a podium of every team's score and a confetti burst.
+ * Final screen of a match: the winner, a podium of the leading teams' scores and a confetti burst.
  *
  * Podium bars animate up from nothing with a 120 ms stagger, so the bars arrive left to right,
  * tallest first. Their height is applied in the layout phase (see [barHeight]) so the springs do
- * not recompose the tree once per frame.
+ * not recompose the tree once per frame. Teams past the podium are listed underneath and fade in
+ * once the bars have finished arriving.
  */
 @Composable
 fun GameOverScreen(
@@ -108,16 +116,14 @@ fun GameOverScreen(
 ) {
     BackHandler { onHome() }
 
-    // This destination is terminal, and the only two things that change the game state from here —
-    // rematch (scores back to zero) and abandon (state cleared) — fire while this screen is still
-    // fading out. Freezing the state on entry keeps the winner and the podium from flickering to a
-    // reset game during that exit transition.
-    val finalState = remember { state }
+    // rematch() resets every score to zero and pushes that state while this screen is still fading
+    // out, which would collapse the bars and flip the winner's name mid-transition. Freezing the
+    // state keeps the finished match on screen until it is gone. The key is the seed, which
+    // startGame and rematch both regenerate, so a genuinely different game is never shown stale.
+    val finalState = remember(state.seed) { state }
 
     val winner = GameEngine.winner(finalState)
-    val podium = remember(finalState.teams) {
-        finalState.teams.sortedByDescending { it.score }.take(MaxPodiumTeams)
-    }
+    val ranked = remember(finalState.teams) { finalState.teams.sortedByDescending { it.score } }
 
     Box(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -139,7 +145,7 @@ fun GameOverScreen(
                     WinnerHero(winner = winner)
                 }
                 Spacer(modifier = Modifier.height(28.dp))
-                Podium(teams = podium)
+                Podium(teams = ranked)
             }
 
             Column(
@@ -220,34 +226,41 @@ private fun WinnerHero(winner: Team) {
     }
 }
 
-/** One bottom-aligned bar per team, tallest (the winner) first, heights relative to the top score. */
+/**
+ * A bottom-aligned bar for each of the top [PodiumColumnCount] teams, tallest (the winner) first
+ * and scaled against the top score, then a plain ranked list for everyone below them.
+ *
+ * [teams] must already be sorted by score, descending.
+ */
 @Composable
 private fun Podium(teams: List<Team>) {
     if (teams.isEmpty()) return
     val maxScore = teams.maxOf { it.score }
+    val columns = teams.take(PodiumColumnCount)
+    val rest = teams.drop(PodiumColumnCount)
 
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        // Mirrors what Row's weights will hand each column, so the avatar and the score number can
-        // be sized down before they collide at six to eight teams.
-        val columnWidth = (maxWidth - PodiumSpacing * (teams.size - 1)) / teams.size
-        val avatarSize = columnWidth.coerceAtMost(PodiumAvatarSize)
-        val stageHeight = avatarSize + PodiumAvatarGap + PodiumBarMaxHeight + PodiumBounceHeadroom
-
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(PodiumSpacing),
             verticalAlignment = Alignment.Bottom,
         ) {
-            teams.forEachIndexed { index, team ->
+            columns.forEachIndexed { index, team ->
                 PodiumColumn(
                     team = team,
                     index = index,
                     maxScore = maxScore,
-                    avatarSize = avatarSize,
-                    columnWidth = columnWidth,
-                    stageHeight = stageHeight,
                     modifier = Modifier.weight(1f),
                 )
+            }
+        }
+
+        if (rest.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(20.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                rest.forEachIndexed { index, team ->
+                    RankRow(team = team, rank = PodiumColumnCount + index + 1, index = index)
+                }
             }
         }
     }
@@ -258,9 +271,6 @@ private fun PodiumColumn(
     team: Team,
     index: Int,
     maxScore: Int,
-    avatarSize: Dp,
-    columnWidth: Dp,
-    stageHeight: Dp,
     modifier: Modifier = Modifier,
 ) {
     val teamColor = TeamColors[team.colorIndex.mod(TeamColors.size)]
@@ -273,25 +283,20 @@ private fun PodiumColumn(
         grow.animateTo(1f, animationSpec = Motion.bouncy())
     }
 
-    val scoreStyle = MaterialTheme.typography.titleLarge
-    val scoreScale = (columnWidth / ScoreFullWidth).coerceIn(MinScoreScale, 1f)
-
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Fixed-height stage so the bars rise off a common baseline instead of pushing the labels
-        // down as they grow.
         Box(
-            modifier = Modifier.fillMaxWidth().height(stageHeight),
+            modifier = Modifier.fillMaxWidth().height(PodiumStageHeight),
             contentAlignment = Alignment.BottomCenter,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                TeamAvatar(team = team, size = avatarSize)
+                TeamAvatar(team = team, size = PodiumAvatarSize)
                 Spacer(modifier = Modifier.height(PodiumAvatarGap))
                 Box(
                     modifier = Modifier
-                        .width(avatarSize * PodiumBarWidthRatio)
+                        .width(PodiumAvatarSize * PodiumBarWidthRatio)
                         .barHeight { targetHeight * grow.value }
                         .background(teamColor, PodiumBarShape),
                 )
@@ -300,10 +305,7 @@ private fun PodiumColumn(
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = "${team.score}",
-            style = scoreStyle.copy(
-                fontSize = scoreStyle.fontSize * scoreScale,
-                lineHeight = scoreStyle.lineHeight * scoreScale,
-            ),
+            style = MaterialTheme.typography.titleLarge,
             color = AliasColors.OnBackground,
             maxLines = 1,
         )
@@ -314,6 +316,54 @@ private fun PodiumColumn(
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * One line of the also-rans under the podium. No bar — just the placing — and it fades in after the
+ * last podium column has been dealt, so the eye finishes on the bars before the list arrives.
+ *
+ * The alpha is held in an [Animatable] read inside [Modifier.graphicsLayer], so the fade runs in the
+ * draw phase and the row keeps its layout slot from the start rather than popping into the column.
+ */
+@Composable
+private fun RankRow(team: Team, rank: Int, index: Int) {
+    val alpha = remember(team.id) { Animatable(0f) }
+    LaunchedEffect(team.id, index) {
+        delay((PodiumColumnCount + index) * PodiumStaggerMillis)
+        alpha.animateTo(1f, animationSpec = tween(Motion.Normal))
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer { this.alpha = alpha.value },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "$rank.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = AliasColors.Muted,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            modifier = Modifier.width(RankNumberWidth),
+        )
+        TeamAvatar(team = team, size = RankAvatarSize)
+        Text(
+            text = team.name,
+            style = MaterialTheme.typography.bodyLarge,
+            color = AliasColors.OnBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = "${team.score}",
+            style = MaterialTheme.typography.titleLarge,
+            color = AliasColors.OnBackground,
+            maxLines = 1,
         )
     }
 }
@@ -337,6 +387,8 @@ private fun GameOverScreenPreview() {
         Team(id = "b", name = "Hobotnice", player1 = "Iva", player2 = "Luka", colorIndex = 1, emoji = "🐙", score = 38, turnsPlayed = 5),
         Team(id = "c", name = "Pčele", player1 = "Sara", player2 = "Petar", colorIndex = 2, emoji = "🐝", score = 27, turnsPlayed = 5),
         Team(id = "d", name = "Zmajevi", player1 = "Nina", player2 = "Bruno", colorIndex = 3, emoji = "🦄", score = 11, turnsPlayed = 5),
+        Team(id = "e", name = "Vukovi", player1 = "Maja", player2 = "Ivan", colorIndex = 4, emoji = "🐯", score = 9, turnsPlayed = 5),
+        Team(id = "f", name = "Kornjače", player1 = "Lea", player2 = "Filip", colorIndex = 5, emoji = "🐧", score = 4, turnsPlayed = 5),
     )
     AliasTheme {
         GameOverScreen(
