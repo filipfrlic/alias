@@ -2,8 +2,10 @@ package com.filipfrlic.alias.di
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
@@ -31,11 +33,17 @@ import kotlin.random.Random
 class AppContainer(context: Context) {
     private val appContext: Context = context.applicationContext
 
+    // A half-written store file — a kill mid-write, a bad restore — otherwise makes every read
+    // throw CorruptionException for the rest of the install: the app would launch straight into a
+    // crash loop with no way out but clearing its data. Both stores hold nothing precious (the
+    // settings have defaults, the saved game is one match), so starting over beats staying broken.
     private val settingsDataStore: DataStore<Preferences> = PreferenceDataStoreFactory.create(
+        corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
         produceFile = { appContext.preferencesDataStoreFile(SETTINGS_STORE) },
     )
 
     private val gameDataStore: DataStore<Preferences> = PreferenceDataStoreFactory.create(
+        corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
         produceFile = { appContext.preferencesDataStoreFile(GAME_STORE) },
     )
 

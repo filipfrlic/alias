@@ -32,8 +32,6 @@
     <string name="home">Početni ekran</string>
     <string name="player_1">Igrač 1</string>
     <string name="player_2">Igrač 2</string>
-    <string name="team">Tim</string>
-    <string name="abandon">Odustani</string>
     <string name="abandon_title">Odustati od igre?</string>
     <string name="abandon_message">Napredak trenutne igre bit će izgubljen.</string>
     <string name="abandon_confirm">Da, odustani</string>
@@ -41,7 +39,12 @@
 
     <string name="round_n">Runda %1$d</string>
     <string name="seconds_format">%1$d s</string>
-    <string name="seconds_left">%1$d sekundi</string>
+    <!-- Announced by TalkBack for the countdown ring; Croatian needs one/few/other. -->
+    <plurals name="seconds_left">
+        <item quantity="one">%1$d sekunda</item>
+        <item quantity="few">%1$d sekunde</item>
+        <item quantity="other">%1$d sekundi</item>
+    </plurals>
     <string name="default_team_name">Tim %1$d</string>
     <string name="cd_back">Natrag</string>
     <string name="cd_settings">Postavke</string>

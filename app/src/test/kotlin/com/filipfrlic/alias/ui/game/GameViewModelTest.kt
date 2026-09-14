@@ -330,6 +330,31 @@ class GameViewModelTest {
         assertNull(state.currentWord)
     }
 
+    /**
+     * The round review is the one phase the player can be dropped back into unchanged: the words
+     * and their verdicts are all still on disk, so there is nothing unfair about picking the
+     * correction screen up where it was left. Only a PLAYING state is rewound.
+     */
+    @Test fun `resume restores a saved REVIEW game with its round words intact`() = runTest {
+        val started = GameEngine.startGame(drafts, GameSettings(), listOf("a", "b", "c"), Random(1))
+        val playing = GameEngine.startTurn(started)
+        val review = GameEngine.timeUp(GameEngine.markWord(playing, correct = true))
+        assertEquals(GamePhase.REVIEW, review.phase)
+        gameRepo.save(review)
+        val viewModel = viewModel()
+
+        val resumed = viewModel.resume()
+        advanceUntilIdle()
+
+        assertTrue(resumed)
+        val state = viewModel.state.value!!
+        assertEquals(GamePhase.REVIEW, state.phase)
+        // the marked word plus the one still on screen when the clock ran out
+        assertEquals(2, state.roundWords.size)
+        assertEquals(review.roundWords, state.roundWords)
+        assertEquals(review, state)
+    }
+
     @Test fun `continueAfterReview applies the round and saves the next TURN_INTRO`() = runTest {
         gameRepo.save(reviewState(pointsToWin = 50))
         val viewModel = viewModel()

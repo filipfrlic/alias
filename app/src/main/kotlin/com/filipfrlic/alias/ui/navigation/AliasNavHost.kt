@@ -5,15 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,10 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -32,7 +21,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
-import com.filipfrlic.alias.R
 import com.filipfrlic.alias.di.AppViewModelProvider
 import com.filipfrlic.alias.domain.model.GamePhase
 import com.filipfrlic.alias.domain.model.TeamDraft
@@ -56,9 +44,8 @@ private const val EXIT_MILLIS = 200
 private const val SLIDE_FRACTION = 3
 
 /**
- * The whole navigation graph. Screens are placeholders here; each screen task replaces the body of
- * its own `composable<Route>` block and keeps the callbacks declared alongside it, so the wiring
- * between screens is decided once, in this file.
+ * The whole navigation graph. Each screen is a plain composable taking state and callbacks, so the
+ * wiring between them is decided once, in this file, rather than spread across the screens.
  *
  * ## Why [GameViewModel] is scoped to the activity
  * The obvious home for it is the [GameGraphRoute] nav graph entry, obtained with
@@ -176,18 +163,36 @@ fun AliasNavHost(
                 // beginTurn() runs the "3, 2, 1" lead-in itself and only then flips the phase to
                 // PLAYING, so the move to the play screen follows that state change rather than
                 // the tap on "Kreni".
+                //
+                // This is also the landing pad for a resumed game: the game graph always starts at
+                // this destination, so a restored state that is *not* a turn intro has to be
+                // forwarded from here or it dead-ends (a saved REVIEW state left the player on a
+                // turn intro whose "Kreni" did nothing). The pop-up-to semantics mirror the
+                // transitions the review and game-over screens use themselves, so the back stack
+                // stays the same shape however the destination was reached.
                 LaunchedEffect(state?.phase) {
-                    if (state?.phase == GamePhase.PLAYING) {
-                        // launchSingleTop: a stale PLAYING phase re-observed on re-entry to this
-                        // destination (e.g. process restore) must not push a duplicate PlayRoute.
-                        navController.navigate(PlayRoute) { launchSingleTop = true }
+                    when (state?.phase) {
+                        // launchSingleTop: a stale phase re-observed on re-entry to this
+                        // destination (e.g. process restore) must not push a duplicate copy.
+                        GamePhase.PLAYING ->
+                            navController.navigate(PlayRoute) { launchSingleTop = true }
+                        GamePhase.REVIEW ->
+                            navController.navigate(ReviewRoute) {
+                                popUpTo(TurnIntroRoute)
+                                launchSingleTop = true
+                            }
+                        GamePhase.GAME_OVER ->
+                            navController.navigate(GameOverRoute) {
+                                popUpTo(TurnIntroRoute) { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        else -> Unit
                     }
                 }
 
-                val currentState = state
-                if (currentState != null) {
+                rememberLastNonNull(state)?.let { game ->
                     TurnIntroScreen(
-                        state = currentState,
+                        state = game,
                         preCountdown = preCountdown,
                         onBegin = onGo,
                         onAbandon = onAbandon,
@@ -213,7 +218,7 @@ fun AliasNavHost(
                     }
                 }
 
-                state?.let { game ->
+                rememberLastNonNull(state)?.let { game ->
                     PlayScreen(
                         state = game,
                         secondsLeft = secondsLeft,
@@ -283,28 +288,22 @@ private suspend fun navigateOnMain(block: () -> Unit) {
     withContext(Dispatchers.Main.immediate) { block() }
 }
 
-/** A tappable line on a placeholder screen; replaced by real controls as screens land. */
-private data class PlaceholderAction(val label: String, val onClick: () -> Unit)
-
+/**
+ * The last non-null [value] this call site has seen, so a screen can outlive the state it draws.
+ *
+ * [GameViewModel.abandon] nulls the game state and the destination then navigates away, but the
+ * destination is not removed from the composition until its exit transition has finished. Rendering
+ * straight off the live state left the turn-intro and play screens drawing nothing for those ~200 ms
+ * — the content vanished and an empty background slid to the home screen. Holding the last state
+ * means the screen fades out still showing what the player was looking at.
+ *
+ * A plain [remember] would be enough for the retention, but the value has to be *observable* so the
+ * first non-null state arriving after a null one actually draws.
+ */
 @Composable
-private fun PlaceholderScreen(title: String, actions: List<PlaceholderAction> = emptyList()) {
-    Box(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(text = title, style = MaterialTheme.typography.headlineMedium)
-            actions.forEach { action ->
-                Text(
-                    text = action.label,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.clickable(onClick = action.onClick),
-                )
-            }
-        }
-    }
+private fun <T : Any> rememberLastNonNull(value: T?): T? {
+    // Written before it is read in the same composition, so this never invalidates a recorded read.
+    val held = remember { mutableStateOf<T?>(null) }
+    if (value != null) held.value = value
+    return held.value
 }

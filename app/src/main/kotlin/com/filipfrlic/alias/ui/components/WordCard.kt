@@ -31,8 +31,12 @@ import kotlin.math.min
 
 private val CardShape = RoundedCornerShape(28.dp)
 
-/** Drag distance, in px, at which the card is fully tinted. */
-private const val FullTintOffset = 300f
+/**
+ * Drag distance, in px, at which the card is fully tinted. Internal because a card sent away by a
+ * button tap rather than a swipe is pinned exactly this far out, so that it leaves fully tinted:
+ * PlayScreen has to pin it to the same number the card tints against.
+ */
+internal const val FullTintOffset = 300f
 
 /** Drag distance, in px, that corresponds to one degree of tilt. */
 private const val PxPerDegree = 40f

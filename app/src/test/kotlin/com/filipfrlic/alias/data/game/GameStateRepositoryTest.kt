@@ -1,9 +1,11 @@
 package com.filipfrlic.alias.data.game
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.filipfrlic.alias.domain.engine.GameEngine
 import com.filipfrlic.alias.domain.model.GameSettings
@@ -27,11 +29,16 @@ class GameStateRepositoryTest {
     @get:Rule
     val tmpFolder = TemporaryFolder()
 
-    private fun newDataStore(): DataStore<Preferences> {
+    private fun storeFile(): File = File(tmpFolder.root, "game.preferences_pb")
+
+    private fun newDataStore(
+        corruptionHandler: ReplaceFileCorruptionHandler<Preferences>? = null,
+    ): DataStore<Preferences> {
         val dispatcher = UnconfinedTestDispatcher()
         return PreferenceDataStoreFactory.create(
+            corruptionHandler = corruptionHandler,
             scope = CoroutineScope(dispatcher + Job()),
-            produceFile = { File(tmpFolder.root, "game.preferences_pb") },
+            produceFile = { storeFile() },
         )
     }
 
@@ -114,5 +121,44 @@ class GameStateRepositoryTest {
         val repository = GameStateRepository(dataStore)
 
         assertNull(repository.saved.first())
+    }
+
+    /**
+     * A store file that is not a valid proto — a kill mid-write, a restored backup — makes
+     * DataStore throw `CorruptionException` (an `IOException`) out of `data` on the *first* read.
+     * Unhandled, that propagates into whichever screen is collecting; `saved` catches it and
+     * reports what it means to the player: there is no game to resume.
+     *
+     * This is the bare store, with no corruption handler, so the exception really does reach the
+     * repository's `catch` — that is the branch under test.
+     */
+    @Test fun `an unreadable store file is treated as no saved game`() = runTest {
+        storeFile().writeBytes(GARBAGE)
+
+        val repository = GameStateRepository(newDataStore())
+
+        assertNull(repository.saved.first())
+    }
+
+    /**
+     * The same corruption, through the store the app actually builds in `AppContainer`: the
+     * handler replaces the file rather than letting the read fail, so the store stays usable and a
+     * later save round-trips instead of throwing for the rest of the install.
+     */
+    @Test fun `the corruption handler replaces an unreadable store file`() = runTest {
+        storeFile().writeBytes(GARBAGE)
+        val dataStore = newDataStore(ReplaceFileCorruptionHandler { emptyPreferences() })
+        val repository = GameStateRepository(dataStore)
+        assertNull(repository.saved.first())
+
+        val state = GameEngine.startGame(drafts, GameSettings(), words, Random(7))
+        repository.save(state)
+
+        assertEquals(state, repository.saved.first())
+    }
+
+    private companion object {
+        /** Not a valid preferences proto, whichever way DataStore tries to read it. */
+        val GARBAGE = ByteArray(64) { 0xFF.toByte() }
     }
 }

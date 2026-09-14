@@ -88,9 +88,11 @@ fun TurnIntroScreen(
     onAbandon: () -> Unit,
 ) {
     var showAbandonDialog by remember { mutableStateOf(false) }
-    // Disabled during the "3, 2, 1" lead-in: a back-press must not be able to interrupt it (the
-    // full-screen scrim below independently blocks taps on the abandon icon and "Kreni").
-    BackHandler(enabled = preCountdown == null) { showAbandonDialog = true }
+    // Always registered, and deliberately so: a *disabled* BackHandler does not block back, it
+    // hands it to the NavHost, which would pop the whole game graph mid lead-in — leaving the game
+    // unconfirmed with its timer still running. Registered-but-inert swallows the press instead,
+    // so the "3, 2, 1" is uninterruptible the way the scrim over it already implies.
+    BackHandler { if (preCountdown == null) showAbandonDialog = true }
 
     val team = state.currentTeam
     val teamColor = TeamColors[team.colorIndex.mod(TeamColors.size)]
