@@ -4,7 +4,7 @@
 
 **Goal:** Replace the React Native "Alias" party word game with a native Kotlin + Jetpack Compose Android app targeting API 36, with the same rules, a modern animated redesign, offline operation, and a much larger Croatian word list.
 
-**Architecture:** Single Gradle module. A pure-Kotlin domain layer (`domain/`) holds immutable models and a `GameEngine` of pure functions returning new `GameState` values. A thin data layer (`data/`) loads words from raw JSON resources and persists settings and the in-progress game with Preferences DataStore. The UI layer (`ui/`) is Jetpack Compose with Navigation Compose type-safe routes; a `GameViewModel` scoped to the game navigation graph owns the `GameState` and the round timer.
+**Architecture:** Single Gradle module. A pure-Kotlin domain layer (`domain/`) holds immutable models and a `GameEngine` of pure functions returning new `GameState` values. A thin data layer (`data/`) loads words from raw JSON resources and persists settings and the in-progress game with Preferences DataStore. The UI layer (`ui/`) is Jetpack Compose with Navigation Compose type-safe routes; a `GameViewModel` scoped to the Activity owns the `GameState` and the round timer.
 
 **Tech Stack:** Kotlin 2.4.20, AGP 9.4.0 (built-in Kotlin), Gradle 9.6.0, JDK 17 at `/opt/homebrew/opt/openjdk@17`, Compose BOM 2026.09.00 (Material 3), Navigation Compose 2.10.1, Lifecycle 2.11.0, DataStore Preferences 1.2.1, kotlinx-serialization-json 1.11.0, kotlinx-coroutines 1.11.0, core-splashscreen 1.2.0, JUnit 4 + kotlinx-coroutines-test for unit tests, Compose UI test for androidTest.
 
@@ -142,7 +142,7 @@ data class Word(val text: String, val category: String, val difficulty: Int)
     val roundWords: List<RoundWord>,
 ) {
     val currentTeam: Team get() = teams[currentTeamIndex]
-    val roundNumber: Int get() = teams.maxOf { it.turnsPlayed } + 1
+    val roundNumber: Int get() = teams.minOf { it.turnsPlayed } + 1
 }
 
 val TeamEmojis: List<String> = listOf("🦊", "🐼", "🦁", "🐸", "🦄", "🐙", "🐯", "🐧")
