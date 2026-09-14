@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -242,19 +243,6 @@ private fun TeamCard(
     val accent = TeamColors[index % TeamColors.size]
     val fieldColors = teamFieldColors()
 
-    // Each field keeps its own buffer rather than reading straight from the draft. Sending every
-    // keystroke to the view model and waiting for it to come back around can cut an in-progress
-    // IME composition in half, which is exactly how the Croatian diacritics are typed. Edits still
-    // propagate outwards immediately; the buffer only follows the draft when the draft changes on
-    // its own. Keyed by id so a card that ends up bound to a different team starts over.
-    var name by remember(team.id) { mutableStateOf(team.name) }
-    var player1 by remember(team.id) { mutableStateOf(team.player1) }
-    var player2 by remember(team.id) { mutableStateOf(team.player2) }
-
-    LaunchedEffect(team.name) { if (team.name != name) name = team.name }
-    LaunchedEffect(team.player1) { if (team.player1 != player1) player1 = team.player1 }
-    LaunchedEffect(team.player2) { if (team.player2 != player2) player2 = team.player2 }
-
     Surface(modifier = modifier.fillMaxWidth(), color = AliasColors.Surface, shape = CardShape) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -280,12 +268,12 @@ private fun TeamCard(
                     )
                 }
 
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = {
-                        name = it
-                        onUpdateTeam(team.id, it, null, null)
-                    },
+                TeamTextField(
+                    resetKey = team.id,
+                    draft = team.name,
+                    onDraftChange = { onUpdateTeam(team.id, it, null, null) },
+                    placeholder = stringResource(R.string.default_team_name, index + 1),
+                    colors = fieldColors,
                     modifier = Modifier
                         .weight(1f)
                         .then(
@@ -295,11 +283,6 @@ private fun TeamCard(
                                 Modifier
                             },
                         ),
-                    placeholder = { Text(stringResource(R.string.default_team_name, index + 1)) },
-                    singleLine = true,
-                    keyboardOptions = TeamFieldKeyboard,
-                    shape = MaterialTheme.shapes.small,
-                    colors = fieldColors,
                 )
 
                 if (canRemove) {
@@ -314,35 +297,79 @@ private fun TeamCard(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(FieldSpacing)) {
-                OutlinedTextField(
-                    value = player1,
-                    onValueChange = {
-                        player1 = it
-                        onUpdateTeam(team.id, null, it, null)
-                    },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text(stringResource(R.string.player_1)) },
-                    singleLine = true,
-                    keyboardOptions = TeamFieldKeyboard,
-                    shape = MaterialTheme.shapes.small,
+                TeamTextField(
+                    resetKey = team.id,
+                    draft = team.player1,
+                    onDraftChange = { onUpdateTeam(team.id, null, it, null) },
+                    placeholder = stringResource(R.string.player_1),
                     colors = fieldColors,
+                    modifier = Modifier.weight(1f),
                 )
-                OutlinedTextField(
-                    value = player2,
-                    onValueChange = {
-                        player2 = it
-                        onUpdateTeam(team.id, null, null, it)
-                    },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text(stringResource(R.string.player_2)) },
-                    singleLine = true,
-                    keyboardOptions = TeamFieldKeyboard,
-                    shape = MaterialTheme.shapes.small,
+                TeamTextField(
+                    resetKey = team.id,
+                    draft = team.player2,
+                    onDraftChange = { onUpdateTeam(team.id, null, null, it) },
+                    placeholder = stringResource(R.string.player_2),
                     colors = fieldColors,
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
     }
+}
+
+/**
+ * One field of a team card, buffered against the round trip through the view model.
+ *
+ * Rendering [draft] directly would send every keystroke out to the view model and wait a
+ * recomposition for it to come back, which can cut an in-progress IME composition in half — which
+ * is how the Croatian diacritics are typed. So the field renders its own [text] and only follows
+ * the draft when the draft moved for some *other* reason than this field pushing it.
+ *
+ * Telling those two apart is the whole job, and it is why [lastPushed] exists: it records what this
+ * field last sent outwards, so "draft != what I sent" means the change came from elsewhere.
+ *
+ * The draft is deliberately read through [rememberUpdatedState] rather than straight off the
+ * parameter. `LaunchedEffect` captures its block when the key changes and then *dispatches* it, so
+ * the body runs a frame later — by which time a burst of keystrokes (a swipe keyboard, a fast
+ * typist, `adb shell input text`) has already moved both the draft and [text] on. Comparing the
+ * captured parameter there would compare a stale value against a live one and write the stale text
+ * back, dropping and reordering characters.
+ */
+@Composable
+private fun TeamTextField(
+    resetKey: String,
+    draft: String,
+    onDraftChange: (String) -> Unit,
+    placeholder: String,
+    colors: TextFieldColors,
+    modifier: Modifier = Modifier,
+) {
+    var text by remember(resetKey) { mutableStateOf(draft) }
+    var lastPushed by remember(resetKey) { mutableStateOf(draft) }
+    val currentDraft by rememberUpdatedState(draft)
+
+    LaunchedEffect(draft) {
+        if (currentDraft != lastPushed) {
+            text = currentDraft
+            lastPushed = currentDraft
+        }
+    }
+
+    OutlinedTextField(
+        value = text,
+        onValueChange = {
+            text = it
+            lastPushed = it
+            onDraftChange(it)
+        },
+        modifier = modifier,
+        placeholder = { Text(placeholder) },
+        singleLine = true,
+        keyboardOptions = TeamFieldKeyboard,
+        shape = MaterialTheme.shapes.small,
+        colors = colors,
+    )
 }
 
 /** Dark-surface text field: no fill, a muted resting outline, the brand purple on focus. */
