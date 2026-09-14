@@ -5,7 +5,6 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import com.filipfrlic.alias.domain.model.Difficulty
 import com.filipfrlic.alias.domain.model.GameSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,12 +41,12 @@ class SettingsRepositoryTest {
         val repository = SettingsRepository(newDataStore())
 
         repository.update {
-            it.copy(pointsToWin = 30, roundSeconds = 45, difficulty = Difficulty.HARD, skipPenalty = true)
+            it.copy(pointsToWin = 30, roundSeconds = 45, skipPenalty = true)
         }
 
         val settings = repository.settings.first()
         assertEquals(
-            GameSettings(pointsToWin = 30, roundSeconds = 45, difficulty = Difficulty.HARD, skipPenalty = true),
+            GameSettings(pointsToWin = 30, roundSeconds = 45, skipPenalty = true),
             settings,
         )
     }
@@ -63,12 +62,12 @@ class SettingsRepositoryTest {
         assertEquals(75, settings.roundSeconds)
     }
 
-    @Test fun `unknown stored difficulty falls back to MIXED`() = runTest {
+    @Test fun `a stale difficulty preference from an older build is ignored`() = runTest {
         val dataStore = newDataStore()
-        dataStore.edit { prefs -> prefs[stringPreferencesKey("difficulty")] = "NOT_A_REAL_DIFFICULTY" }
+        dataStore.edit { prefs -> prefs[stringPreferencesKey("difficulty")] = "HARD" }
 
         val repository = SettingsRepository(dataStore)
 
-        assertEquals(Difficulty.MIXED, repository.settings.first().difficulty)
+        assertEquals(GameSettings(), repository.settings.first())
     }
 }

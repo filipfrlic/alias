@@ -1,10 +1,8 @@
 package com.filipfrlic.alias.ui.setup
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,9 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -31,15 +26,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.filipfrlic.alias.R
-import com.filipfrlic.alias.domain.model.Difficulty
 import com.filipfrlic.alias.domain.model.GameSettings
 import com.filipfrlic.alias.ui.components.GlowButton
 import com.filipfrlic.alias.ui.components.Stepper
@@ -58,9 +50,6 @@ private val PointsRange = 10..200
 private const val PointsStep = 5
 private val SecondsRange = 30..180
 private const val SecondsStep = 10
-
-/** Horizontal padding inside a segment: four segments have to fit 320dp at the 360dp width. */
-private val SegmentContentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp)
 
 /**
  * Game settings as a modal bottom sheet.
@@ -157,62 +146,12 @@ private fun SettingsSheetContent(
             increaseContentDescription = stringResource(R.string.cd_increase_seconds),
         )
 
-        DifficultyPicker(
-            selected = settings.difficulty,
-            onSelect = { difficulty -> onUpdateSettings { it.copy(difficulty = difficulty) } },
-        )
-
         SkipPenaltyRow(
             checked = settings.skipPenalty,
             onCheckedChange = { penalty -> onUpdateSettings { it.copy(skipPenalty = penalty) } },
         )
 
         GlowButton(text = stringResource(R.string.save), onClick = onSave)
-    }
-}
-
-@Composable
-private fun DifficultyPicker(
-    selected: Difficulty,
-    onSelect: (Difficulty) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val entries = Difficulty.entries
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = stringResource(R.string.word_difficulty),
-            style = MaterialTheme.typography.bodyLarge,
-            color = AliasColors.OnBackground,
-        )
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            entries.forEachIndexed { index, difficulty ->
-                SegmentedButton(
-                    selected = difficulty == selected,
-                    onClick = { onSelect(difficulty) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = entries.size),
-                    modifier = Modifier.weight(1f),
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = AliasColors.Primary,
-                        activeContentColor = AliasColors.OnBackground,
-                        activeBorderColor = AliasColors.Primary,
-                        inactiveContainerColor = Color.Transparent,
-                        inactiveContentColor = AliasColors.Muted,
-                        inactiveBorderColor = AliasColors.Muted.copy(alpha = OutlineAlpha),
-                    ),
-                    contentPadding = SegmentContentPadding,
-                    // The default check mark would eat the width four Croatian labels need.
-                    icon = {},
-                    label = {
-                        Text(
-                            text = stringResource(difficulty.labelRes()),
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                )
-            }
-        }
     }
 }
 
@@ -253,14 +192,6 @@ private fun SkipPenaltyRow(
             ),
         )
     }
-}
-
-@StringRes
-private fun Difficulty.labelRes(): Int = when (this) {
-    Difficulty.EASY -> R.string.difficulty_easy
-    Difficulty.MEDIUM -> R.string.difficulty_medium
-    Difficulty.HARD -> R.string.difficulty_hard
-    Difficulty.MIXED -> R.string.difficulty_mixed
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFF0F0A1E, widthDp = 360)

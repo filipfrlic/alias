@@ -31,25 +31,11 @@ class WordListValidationTest {
         )
 
         words.forEach { word ->
-            assertTrue(
-                "Word '${word.text}' has out-of-range difficulty ${word.difficulty}",
-                word.difficulty in 1..3,
-            )
             assertTrue("Word '${word.text}' has a blank category", word.category.isNotBlank())
-        }
-
-        val countsByDifficulty = words.groupingBy { it.difficulty }.eachCount()
-        (1..3).forEach { difficulty ->
-            val count = countsByDifficulty[difficulty] ?: 0
-            assertTrue(
-                "Expected at least 300 words for difficulty $difficulty, got $count",
-                count >= 300,
-            )
         }
 
         val countsByCategory = words.groupingBy { it.category }.eachCount().toSortedMap()
         println("Total words: ${words.size}")
-        println("Words by difficulty: $countsByDifficulty")
         println("Words by category: $countsByCategory")
     }
 }

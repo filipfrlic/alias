@@ -11,11 +11,6 @@
     <string name="settings">Postavke</string>
     <string name="points_to_win">Bodovi za pobjedu</string>
     <string name="round_duration">Trajanje runde</string>
-    <string name="word_difficulty">Težina riječi</string>
-    <string name="difficulty_easy">Lako</string>
-    <string name="difficulty_medium">Srednje</string>
-    <string name="difficulty_hard">Teško</string>
-    <string name="difficulty_mixed">Miješano</string>
     <string name="skip_penalty">Kazna za preskakanje</string>
     <string name="save">Spremi</string>
     <string name="explains">Objašnjava</string>

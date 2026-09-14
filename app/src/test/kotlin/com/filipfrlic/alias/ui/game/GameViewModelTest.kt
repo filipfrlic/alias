@@ -46,9 +46,9 @@ class GameViewModelTest {
 
     private val mainDispatcher = StandardTestDispatcher()
 
-    /** 30 easy words, so any difficulty band has something to draw. */
+    /** 30 words, plenty for a round of drawing. */
     private val wordsJson = (1..30).joinToString(prefix = "[", postfix = "]") {
-        """{"w":"rijec$it","c":"test","d":1}"""
+        """{"w":"rijec$it","c":"test"}"""
     }
 
     private class FakeWordSource(private val json: String) : WordSource {

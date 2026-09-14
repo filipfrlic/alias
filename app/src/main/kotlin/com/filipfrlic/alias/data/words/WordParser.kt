@@ -5,10 +5,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
-/** Parses the raw `[{"w": ..., "c": ..., "d": ...}]` word list JSON format. */
+/** Parses the raw `[{"w": ..., "c": ...}]` word list JSON format. Unknown keys are ignored. */
 object WordParser {
     @Serializable
-    private data class WordDto(val w: String, val c: String, val d: Int)
+    private data class WordDto(val w: String, val c: String)
 
     private val format = Json { ignoreUnknownKeys = true }
 
@@ -17,8 +17,7 @@ object WordParser {
         return dtos.map { dto ->
             val text = dto.w.trim()
             require(text.isNotBlank()) { "Word text must not be blank" }
-            require(dto.d in 1..3) { "Word difficulty must be in 1..3, was ${dto.d} for '$text'" }
-            Word(text = text, category = dto.c, difficulty = dto.d)
+            Word(text = text, category = dto.c)
         }
     }
 }

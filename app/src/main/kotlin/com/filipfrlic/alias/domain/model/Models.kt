@@ -2,17 +2,14 @@ package com.filipfrlic.alias.domain.model
 
 import kotlinx.serialization.Serializable
 
-@Serializable enum class Difficulty { EASY, MEDIUM, HARD, MIXED }
-
 @Serializable data class GameSettings(
     val pointsToWin: Int = 50,
     val roundSeconds: Int = 60,
-    val difficulty: Difficulty = Difficulty.MIXED,
     val skipPenalty: Boolean = false,
 )
 
-/** Word as loaded from resources. difficulty is 1, 2 or 3. */
-data class Word(val text: String, val category: String, val difficulty: Int)
+/** Word as loaded from resources. */
+data class Word(val text: String, val category: String)
 
 /** What the setup screen collects. Names may be blank. */
 @Serializable data class TeamDraft(

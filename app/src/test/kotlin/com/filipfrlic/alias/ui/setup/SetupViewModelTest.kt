@@ -4,7 +4,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import com.filipfrlic.alias.data.settings.SettingsRepository
-import com.filipfrlic.alias.domain.model.Difficulty
 import com.filipfrlic.alias.domain.model.GameSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -142,12 +141,12 @@ class SetupViewModelTest {
     }
 
     @Test fun `settings mirrors the repository`() = runTest {
-        settingsRepo.update { it.copy(pointsToWin = 30, difficulty = Difficulty.HARD) }
+        settingsRepo.update { it.copy(pointsToWin = 30, skipPenalty = true) }
         val viewModel = SetupViewModel(settingsRepo)
         advanceUntilIdle()
 
         assertEquals(30, viewModel.settings.value.pointsToWin)
-        assertEquals(Difficulty.HARD, viewModel.settings.value.difficulty)
+        assertTrue(viewModel.settings.value.skipPenalty)
     }
 
     @Test fun `settings starts at the defaults before the repository emits`() = runTest {

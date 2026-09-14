@@ -80,12 +80,12 @@ class GameViewModel(
         }
     }
 
-    /** Reads the persisted settings, loads the matching word pool and starts a fresh game. */
+    /** Reads the persisted settings, loads the full word pool and starts a fresh game. */
     suspend fun newGame(drafts: List<TeamDraft>) {
         cancelTurn()
         val settings = settingsRepo.settings.first()
-        // Parsing and filtering the full word list is CPU work, so keep it off the main thread.
-        val words = withContext(defaultDispatcher) { wordRepo.forDifficulty(settings.difficulty) }
+        // Parsing the full word list is CPU work, so keep it off the main thread.
+        val words = withContext(defaultDispatcher) { wordRepo.allTexts() }
         val started = GameEngine.startGame(drafts, settings, words, random)
         _secondsLeft.value = settings.roundSeconds
         _state.value = started

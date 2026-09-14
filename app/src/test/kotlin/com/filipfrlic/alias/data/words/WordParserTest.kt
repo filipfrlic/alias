@@ -18,10 +18,8 @@ class WordParserTest {
         assertEquals(2, words.size)
         assertEquals("pas", words[0].text)
         assertEquals("životinje", words[0].category)
-        assertEquals(1, words[0].difficulty)
         assertEquals("mačka", words[1].text)
         assertEquals("životinje", words[1].category)
-        assertEquals(2, words[1].difficulty)
     }
 
     @Test(expected = SerializationException::class)
@@ -34,17 +32,7 @@ class WordParserTest {
         WordParser.parse("""[{"w": "   ", "c": "cat", "d": 1}]""")
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun `rejects out of range difficulty`() {
-        WordParser.parse("""[{"w": "pas", "c": "cat", "d": 4}]""")
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun `rejects zero difficulty`() {
-        WordParser.parse("""[{"w": "pas", "c": "cat", "d": 0}]""")
-    }
-
-    @Test fun `ignores unknown keys`() {
+    @Test fun `ignores unknown keys such as the legacy difficulty rating`() {
         val words = WordParser.parse("""[{"w": "pas", "c": "cat", "d": 1, "extra": "ignored"}]""")
         assertEquals(1, words.size)
     }
