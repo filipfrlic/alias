@@ -1,0 +1,344 @@
+package com.filipfrlic.alias.ui.game
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import com.filipfrlic.alias.data.game.GameStateRepository
+import com.filipfrlic.alias.data.settings.SettingsRepository
+import com.filipfrlic.alias.data.words.WordRepository
+import com.filipfrlic.alias.data.words.WordSource
+import com.filipfrlic.alias.domain.engine.GameEngine
+import com.filipfrlic.alias.domain.model.GamePhase
+import com.filipfrlic.alias.domain.model.GameSettings
+import com.filipfrlic.alias.domain.model.RoundWord
+import com.filipfrlic.alias.domain.model.TeamDraft
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import kotlin.random.Random
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class GameViewModelTest {
+    @get:Rule
+    val tmpFolder = TemporaryFolder()
+
+    private val mainDispatcher = StandardTestDispatcher()
+
+    /** 30 easy words, so any difficulty band has something to draw. */
+    private val wordsJson = (1..30).joinToString(prefix = "[", postfix = "]") {
+        """{"w":"rijec$it","c":"test","d":1}"""
+    }
+
+    private class FakeWordSource(private val json: String) : WordSource {
+        override fun readAll(): List<String> = listOf(json)
+    }
+
+    private val drafts = listOf(TeamDraft("a", "Lisice"), TeamDraft("b", "Vukovi"))
+
+    private lateinit var wordRepo: WordRepository
+    private lateinit var settingsRepo: SettingsRepository
+    private lateinit var gameRepo: GameStateRepository
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(mainDispatcher)
+        wordRepo = WordRepository(FakeWordSource(wordsJson))
+        settingsRepo = SettingsRepository(newDataStore("settings"))
+        gameRepo = GameStateRepository(newDataStore("game"))
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun newDataStore(name: String): DataStore<Preferences> =
+        PreferenceDataStoreFactory.create(
+            scope = CoroutineScope(UnconfinedTestDispatcher(mainDispatcher.scheduler) + Job()),
+            produceFile = { File(tmpFolder.root, "$name.preferences_pb") },
+        )
+
+    private fun viewModel() = GameViewModel(
+        wordRepo = wordRepo,
+        settingsRepo = settingsRepo,
+        gameRepo = gameRepo,
+        random = Random(1),
+        preCountdownStepMillis = PRE_STEP,
+    )
+
+    @Test fun `newGame produces a TURN_INTRO state and saves it`() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.newGame(drafts)
+        advanceUntilIdle()
+
+        val state = viewModel.state.value!!
+        assertEquals(GamePhase.TURN_INTRO, state.phase)
+        assertEquals(listOf("Lisice", "Vukovi"), state.teams.map { it.name })
+        assertEquals(0, state.currentTeamIndex)
+        assertNull(state.currentWord)
+        assertEquals(state, gameRepo.saved.first())
+    }
+
+    @Test fun `newGame uses the persisted settings`() = runTest {
+        settingsRepo.update { it.copy(roundSeconds = 2, pointsToWin = 5) }
+        val viewModel = viewModel()
+
+        viewModel.newGame(drafts)
+        advanceUntilIdle()
+
+        assertEquals(2, viewModel.state.value?.settings?.roundSeconds)
+        assertEquals(5, viewModel.state.value?.settings?.pointsToWin)
+    }
+
+    @Test fun `beginTurn counts 3 2 1 down before the round starts`() = runTest {
+        settingsRepo.update { it.copy(roundSeconds = 2) }
+        val viewModel = viewModel()
+        viewModel.newGame(drafts)
+        advanceUntilIdle()
+
+        viewModel.beginTurn()
+
+        advanceTimeBy(1)
+        assertEquals(3, viewModel.preCountdown.value)
+        assertEquals(GamePhase.TURN_INTRO, viewModel.state.value?.phase)
+
+        advanceTimeBy(PRE_STEP)
+        assertEquals(2, viewModel.preCountdown.value)
+
+        advanceTimeBy(PRE_STEP)
+        assertEquals(1, viewModel.preCountdown.value)
+
+        advanceTimeBy(PRE_STEP)
+        assertNull(viewModel.preCountdown.value)
+        assertEquals(GamePhase.PLAYING, viewModel.state.value?.phase)
+        assertEquals(2, viewModel.secondsLeft.value)
+        assertNotNull(viewModel.state.value?.currentWord)
+    }
+
+    @Test fun `beginTurn with roundSeconds 2 reaches REVIEW once time runs out`() = runTest {
+        settingsRepo.update { it.copy(roundSeconds = 2) }
+        val viewModel = viewModel()
+        viewModel.newGame(drafts)
+        advanceUntilIdle()
+
+        viewModel.beginTurn()
+        advanceTimeBy(PRE_TOTAL + 2_000 + 1)
+        advanceUntilIdle()
+
+        val state = viewModel.state.value!!
+        assertEquals(GamePhase.REVIEW, state.phase)
+        assertEquals(0, viewModel.secondsLeft.value)
+        assertNull(state.currentWord)
+        // the word still on screen when time ran out is recorded as a miss
+        assertEquals(1, state.roundWords.size)
+        assertFalse(state.roundWords.first().correct)
+        assertEquals(state, gameRepo.saved.first())
+    }
+
+    @Test fun `beginTurn cancels the previous turn timer`() = runTest {
+        settingsRepo.update { it.copy(roundSeconds = 2) }
+        val viewModel = viewModel()
+        viewModel.newGame(drafts)
+        advanceUntilIdle()
+
+        viewModel.beginTurn()
+        advanceTimeBy(PRE_STEP + 1)
+        assertEquals(2, viewModel.preCountdown.value)
+
+        // restarting must not leave the first pre-countdown running
+        viewModel.beginTurn()
+        advanceTimeBy(1)
+        assertEquals(3, viewModel.preCountdown.value)
+
+        advanceTimeBy(PRE_TOTAL + 2_000 + 1)
+        advanceUntilIdle()
+        assertEquals(GamePhase.REVIEW, viewModel.state.value?.phase)
+        // exactly one round ran, so exactly one word was recorded
+        assertEquals(1, viewModel.state.value?.roundWords?.size)
+    }
+
+    @Test fun `markWord records the word, draws the next one and saves`() = runTest {
+        settingsRepo.update { it.copy(roundSeconds = 2) }
+        val viewModel = viewModel()
+        viewModel.newGame(drafts)
+        advanceUntilIdle()
+        viewModel.beginTurn()
+        advanceTimeBy(PRE_TOTAL + 1)
+        val firstWord = viewModel.state.value?.currentWord!!
+
+        viewModel.markWord(correct = true)
+        runCurrent()
+
+        val afterMark = viewModel.state.value!!
+        assertEquals(listOf(RoundWord(firstWord, true)), afterMark.roundWords)
+        assertNotNull(afterMark.currentWord)
+        assertNotEquals(firstWord, afterMark.currentWord)
+
+        // let the round finish, then confirm what is on disk matches the view model
+        advanceTimeBy(2_001)
+        advanceUntilIdle()
+        assertEquals(viewModel.state.value, gameRepo.saved.first())
+    }
+
+    @Test fun `toggleReviewWord flips a word and persists`() = runTest {
+        settingsRepo.update { it.copy(roundSeconds = 2) }
+        val viewModel = viewModel()
+        viewModel.newGame(drafts)
+        advanceUntilIdle()
+        viewModel.beginTurn()
+        advanceTimeBy(PRE_TOTAL + 2_000 + 1)
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value!!.roundWords.first().correct)
+
+        viewModel.toggleReviewWord(0)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value!!.roundWords.first().correct)
+        assertEquals(viewModel.state.value, gameRepo.saved.first())
+    }
+
+    @Test fun `resume returns false when nothing is saved`() = runTest {
+        val viewModel = viewModel()
+
+        val resumed = viewModel.resume()
+        advanceUntilIdle()
+
+        assertFalse(resumed)
+        assertNull(viewModel.state.value)
+    }
+
+    @Test fun `resume restores a saved TURN_INTRO game`() = runTest {
+        val saved = GameEngine.startGame(drafts, GameSettings(), listOf("a", "b", "c"), Random(1))
+        gameRepo.save(saved)
+        val viewModel = viewModel()
+
+        val resumed = viewModel.resume()
+        advanceUntilIdle()
+
+        assertTrue(resumed)
+        assertEquals(saved, viewModel.state.value)
+    }
+
+    @Test fun `resume discards an in-progress round and returns to TURN_INTRO`() = runTest {
+        val base = GameEngine.startGame(drafts, GameSettings(), listOf("a", "b", "c"), Random(1))
+        gameRepo.save(
+            base.copy(
+                phase = GamePhase.PLAYING,
+                currentWord = "a",
+                roundWords = listOf(RoundWord("b", true)),
+            ),
+        )
+        val viewModel = viewModel()
+
+        val resumed = viewModel.resume()
+        advanceUntilIdle()
+
+        assertTrue(resumed)
+        val state = viewModel.state.value!!
+        assertEquals(GamePhase.TURN_INTRO, state.phase)
+        assertEquals(emptyList<RoundWord>(), state.roundWords)
+        assertNull(state.currentWord)
+    }
+
+    @Test fun `continueAfterReview applies the round and saves the next TURN_INTRO`() = runTest {
+        gameRepo.save(reviewState(pointsToWin = 50))
+        val viewModel = viewModel()
+        viewModel.resume()
+        advanceUntilIdle()
+
+        viewModel.continueAfterReview()
+        advanceUntilIdle()
+
+        val state = viewModel.state.value!!
+        assertEquals(GamePhase.TURN_INTRO, state.phase)
+        assertEquals(1, state.teams[1].score)
+        assertEquals(state, gameRepo.saved.first())
+    }
+
+    @Test fun `continueAfterReview clears the saved game when the match ends`() = runTest {
+        gameRepo.save(reviewState(pointsToWin = 1))
+        val viewModel = viewModel()
+        viewModel.resume()
+        advanceUntilIdle()
+
+        viewModel.continueAfterReview()
+        advanceUntilIdle()
+
+        assertEquals(GamePhase.GAME_OVER, viewModel.state.value?.phase)
+        assertNull(gameRepo.saved.first())
+    }
+
+    @Test fun `rematch resets scores and saves`() = runTest {
+        gameRepo.save(reviewState(pointsToWin = 1))
+        val viewModel = viewModel()
+        viewModel.resume()
+        advanceUntilIdle()
+        viewModel.continueAfterReview()
+        advanceUntilIdle()
+
+        viewModel.rematch()
+        advanceUntilIdle()
+
+        val state = viewModel.state.value!!
+        assertEquals(GamePhase.TURN_INTRO, state.phase)
+        assertEquals(listOf(0, 0), state.teams.map { it.score })
+        assertEquals(listOf(0, 0), state.teams.map { it.turnsPlayed })
+        assertEquals(0, state.currentTeamIndex)
+        assertEquals(state, gameRepo.saved.first())
+    }
+
+    @Test fun `abandon clears the saved game and the state`() = runTest {
+        val viewModel = viewModel()
+        viewModel.newGame(drafts)
+        advanceUntilIdle()
+
+        viewModel.abandon()
+        advanceUntilIdle()
+
+        assertNull(viewModel.state.value)
+        assertNull(gameRepo.saved.first())
+    }
+
+    /**
+     * A REVIEW state where team B (index 1) is one turn behind team A and has just scored a single
+     * point, so `pointsToWin = 1` ends the match on applyReview while `pointsToWin = 50` does not.
+     */
+    private fun reviewState(pointsToWin: Int) =
+        GameEngine.startGame(drafts, GameSettings(pointsToWin = pointsToWin), listOf("a", "b", "c"), Random(1))
+            .let { base ->
+                base.copy(
+                    teams = listOf(base.teams[0].copy(turnsPlayed = 1), base.teams[1]),
+                    currentTeamIndex = 1,
+                    phase = GamePhase.REVIEW,
+                    roundWords = listOf(RoundWord("a", true)),
+                )
+            }
+
+    private companion object {
+        const val PRE_STEP = 700L
+        const val PRE_TOTAL = 3 * PRE_STEP
+    }
+}
