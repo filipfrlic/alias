@@ -85,6 +85,28 @@ class GameStateRepositoryTest {
         assertNull(repository.saved.first())
     }
 
+    /**
+     * `GameState.currentTeam` indexes straight into `teams`, so an index that survived a bad write
+     * would throw on the first read of the resumed game rather than here.
+     */
+    @Test fun `state with an out-of-range currentTeamIndex is treated as no saved game`() = runTest {
+        val repository = GameStateRepository(newDataStore())
+        val state = GameEngine.startGame(drafts, GameSettings(), words, Random(7))
+
+        repository.save(state.copy(currentTeamIndex = state.teams.size))
+
+        assertNull(repository.saved.first())
+    }
+
+    @Test fun `state with no teams is treated as no saved game`() = runTest {
+        val repository = GameStateRepository(newDataStore())
+        val state = GameEngine.startGame(drafts, GameSettings(), words, Random(7))
+
+        repository.save(state.copy(teams = emptyList(), currentTeamIndex = 0))
+
+        assertNull(repository.saved.first())
+    }
+
     @Test fun `json missing required fields is treated as no saved game`() = runTest {
         val dataStore = newDataStore()
         dataStore.edit { prefs -> prefs[stringPreferencesKey("game_json")] = """{"teams": []}""" }

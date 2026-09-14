@@ -50,6 +50,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -214,7 +216,10 @@ private fun SetupTopBar(
             color = AliasColors.OnBackground,
             textAlign = TextAlign.Center,
             maxLines = 1,
-            modifier = Modifier.weight(1f),
+            // Lets TalkBack jump straight to the screen title with heading navigation.
+            modifier = Modifier
+                .weight(1f)
+                .semantics { heading() },
         )
         IconButton(onClick = onOpenSettings) {
             Icon(
