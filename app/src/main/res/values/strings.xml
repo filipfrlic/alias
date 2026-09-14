@@ -32,8 +32,6 @@
     <string name="home">Početni ekran</string>
     <string name="player_1">Igrač 1</string>
     <string name="player_2">Igrač 2</string>
-    <string name="team">Tim</string>
-    <string name="abandon">Odustani</string>
     <string name="abandon_title">Odustati od igre?</string>
     <string name="abandon_message">Napredak trenutne igre bit će izgubljen.</string>
     <string name="abandon_confirm">Da, odustani</string>
