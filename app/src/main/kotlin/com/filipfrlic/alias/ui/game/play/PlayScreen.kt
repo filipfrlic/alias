@@ -36,6 +36,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.filipfrlic.alias.R
 import com.filipfrlic.alias.domain.engine.GameEngine
 import com.filipfrlic.alias.domain.model.GamePhase
@@ -77,6 +79,8 @@ import com.filipfrlic.alias.ui.theme.Motion
 import com.filipfrlic.alias.ui.theme.TeamColors
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.sign
 
 /** Horizontal drag past which releasing the card scores the word. */
 private val SwipeThreshold = 120.dp
@@ -85,6 +89,15 @@ private val RingSize = 120.dp
 
 /** Last seconds of the round that get a haptic tick. */
 private const val UrgentSeconds = 5
+
+/**
+ * Drag distance, in px, at which [WordCard] is fully tinted (it is the card's own constant). A card
+ * that leaves on a button tap is pinned this far out, so it carries the verdict's colour with it.
+ */
+private const val FullTintPx = 300f
+
+/** Ceiling on the offset handed to the card, so a long drag cannot tilt it absurdly. */
+private const val MaxDragPx = 600f
 
 /** Radius of the team-colour glow, as a fraction of the screen width. */
 private const val GlowRadiusRatio = 1.1f
@@ -98,14 +111,19 @@ private const val ExitDriftDivisor = 2
 
 private const val EnterScale = 0.9f
 
+/** Team name in the header: the display face, taken down to a label size. */
+private val TeamNameSize = 16.sp
+private val TeamNameLineHeight = 20.sp
+
 /**
  * The round itself: one word at a time, a clock, and two ways to judge the word — the buttons at
  * the bottom or a swipe of the card (right = correct, left = skip).
  *
  * The screen owns no game state; [onMark] reports the verdict and the next word arrives as a new
- * [state]. The swipe offset is the one piece of local state, an [Animatable] handed to [WordCard]
- * through its `offsetX` parameter — the card translates, tilts and tints itself from it, so this
- * screen must never add an offset of its own.
+ * [state]. The card's offset is the local state: an [Animatable] for the card being dragged and a
+ * pinned value for the card leaving, both handed to [WordCard] through its `offsetX` parameter —
+ * the card translates, tilts and tints itself from it, so this screen must never add an offset of
+ * its own.
  */
 @Composable
 fun PlayScreen(
@@ -118,17 +136,26 @@ fun PlayScreen(
     val scope = rememberCoroutineScope()
     val offsetX = remember { Animatable(0f) }
 
-    // Which way the card should leave. Written before every mark and read by the word transition
-    // when the new word arrives, so the exit matches the verdict that caused it.
-    val lastMarkCorrect = remember { mutableStateOf(true) }
+    // Where the departing card is pinned while it animates away, and with it the verdict: the sign
+    // picks the exit direction and the tint, the magnitude keeps that tint at full strength. The
+    // live drag cannot reach the departing card, so this is what holds it in place.
+    val exitOffset = remember { mutableFloatStateOf(0f) }
 
-    val mark: (Boolean) -> Unit = { correct ->
-        lastMarkCorrect.value = correct
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        onMark(correct)
+    // Remembered so a passing second — which recomposes this screen — does not hand the buttons a
+    // new lambda and recompose them too.
+    val markFrom: (Float) -> Unit = remember(onMark, haptic) {
+        { exitFrom ->
+            exitOffset.floatValue = exitFrom.coerceIn(-MaxDragPx, MaxDragPx)
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            onMark(exitFrom > 0f)
+        }
     }
     // The gesture detector is started once and would otherwise hold the first frame's lambda.
-    val currentMark by rememberUpdatedState(mark)
+    val currentMarkFrom by rememberUpdatedState(markFrom)
+
+    // The drag is released only once the word it belongs to has gone: until then the card must not
+    // jump back to the centre, and afterwards the arriving card must start from rest.
+    LaunchedEffect(state.currentWord) { offsetX.snapTo(0f) }
 
     var abandonVisible by remember { mutableStateOf(false) }
     BackHandler { abandonVisible = true }
@@ -194,10 +221,11 @@ fun PlayScreen(
                             onDragEnd = {
                                 val released = offsetX.value
                                 if (abs(released) > thresholdPx) {
-                                    currentMark(released > 0f)
-                                    // The word is about to change and AnimatedContent plays the
-                                    // exit, so the drag is dropped straight back to rest.
-                                    scope.launch { offsetX.snapTo(0f) }
+                                    // The card leaves from exactly where the finger let go, never
+                                    // from less far out than a full tint.
+                                    currentMarkFrom(
+                                        max(abs(released), FullTintPx) * sign(released),
+                                    )
                                 } else {
                                     scope.launch { offsetX.animateTo(0f, Motion.bouncy()) }
                                 }
@@ -215,7 +243,7 @@ fun PlayScreen(
             ) {
                 AnimatedContent(
                     targetState = state.currentWord,
-                    transitionSpec = { wordTransform(lastMarkCorrect.value) },
+                    transitionSpec = { wordTransform(correct = exitOffset.floatValue > 0f) },
                     contentAlignment = Alignment.Center,
                     contentKey = { it },
                     label = "PlayWord",
@@ -223,9 +251,17 @@ fun PlayScreen(
                     // The card on its way out keeps the word it was composed with, so the round
                     // can end (currentWord goes null) without cutting its exit short.
                     if (word != null) {
+                        // A card that is no longer the current word is on its way out: it leaves
+                        // pinned in the direction of the verdict, fully tinted, and a new drag
+                        // moves the card that replaced it rather than this one.
+                        val isExiting = word != state.currentWord
                         // The drag is read here rather than in PlayScreen, so dragging recomposes
                         // the card alone and not the clock, the chip or the buttons.
-                        val dragged = offsetX.value
+                        val dragged = if (isExiting) {
+                            exitOffset.floatValue
+                        } else {
+                            offsetX.value.coerceIn(-MaxDragPx, MaxDragPx)
+                        }
                         WordCard(
                             word = word,
                             tint = if (dragged < 0f) AliasColors.Skip else AliasColors.Correct,
@@ -247,14 +283,14 @@ fun PlayScreen(
                 val hasWord = state.currentWord != null
                 GlowButton(
                     text = stringResource(R.string.skip),
-                    onClick = { mark(false) },
+                    onClick = { markFrom(-FullTintPx) },
                     modifier = Modifier.weight(1f),
                     enabled = hasWord,
                     variant = GlowVariant.Skip,
                 )
                 GlowButton(
                     text = stringResource(R.string.correct),
-                    onClick = { mark(true) },
+                    onClick = { markFrom(FullTintPx) },
                     modifier = Modifier.weight(1f),
                     enabled = hasWord,
                     variant = GlowVariant.Correct,
@@ -315,7 +351,11 @@ private fun TeamBadge(team: Team, modifier: Modifier = Modifier) {
         TeamAvatar(team = team, size = 28.dp)
         Text(
             text = team.name,
-            style = MaterialTheme.typography.titleMedium,
+            // The display face, scaled down: a header label, still unmistakably the same family as
+            // the word on the card.
+            style = MaterialTheme.typography.titleLarge,
+            fontSize = TeamNameSize,
+            lineHeight = TeamNameLineHeight,
             color = AliasColors.Muted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -329,16 +369,19 @@ private fun TeamBadge(team: Team, modifier: Modifier = Modifier) {
  */
 @Composable
 private fun RoundScoreChip(score: Int, modifier: Modifier = Modifier) {
+    // One node, one phrase: without this the roll's two numbers can both be read out mid-animation.
+    val description = "${stringResource(R.string.correct)}: $score"
     Row(
         modifier = modifier
             .background(AliasColors.SurfaceHigh, CircleShape)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .semantics(mergeDescendants = true) { contentDescription = description },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(
             imageVector = Icons.Rounded.Check,
-            contentDescription = stringResource(R.string.correct),
+            contentDescription = null,
             tint = AliasColors.Correct,
             modifier = Modifier.size(18.dp),
         )
