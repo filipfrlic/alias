@@ -1,9 +1,10 @@
 package com.filipfrlic.alias
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.filter
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -12,8 +13,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.datastore.preferences.preferencesDataStoreFile
+import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,13 +34,24 @@ import org.junit.runner.RunWith
  *
  * Animations are left on. The screens are full of entrance transitions, a rotating button ring and
  * a real one-second-per-tick round clock, so every step waits for a *state* to appear via
- * [androidx.compose.ui.test.junit4.ComposeTestRule.waitUntil] instead of assuming a frame count.
+ * `waitUntil` instead of assuming a frame count.
+ *
+ * ## Why the activity is launched by hand
+ * The app persists its settings and its in-progress game in DataStore, which survives the process
+ * and therefore leaks from one run of this test into the next: a second run would start from the
+ * 30 s round the first one left behind, and — worse — from whatever `skipPenalty` happened to be,
+ * which changes the round score this test asserts. So the stores are deleted *before* the activity
+ * starts, which rules out an empty [createEmptyComposeRule] alternative being optional: the rule
+ * must not be the thing that launches the activity, because then the deletion could not happen
+ * first.
  */
 @RunWith(AndroidJUnit4::class)
 class GameFlowTest {
 
     @get:Rule
-    val rule = createAndroidComposeRule<MainActivity>()
+    val rule = createEmptyComposeRule()
+
+    private lateinit var scenario: ActivityScenario<MainActivity>
 
     // strings.xml
     private val newGame = "Nova igra"
@@ -44,21 +61,29 @@ class GameFlowTest {
     private val roundOver = "Runda gotova"
     private val continueLabel = "Nastavi"
     private val save = "Spremi"
+    private val skipPenalty = "Kazna za preskakanje"
     private val settingsDescription = "Postavke"
     private val shortenRound = "Skrati trajanje runde"
 
     private val teamOne = "Lisice"
     private val teamTwo = "Vukovi"
 
-    /** The shortest round the settings sheet allows, and what the stepper's value reads there. */
+    /** `GameSettings.roundSeconds` defaults to 60, and the stepper formats it with a " s" suffix. */
+    private val defaultRound = "60 s"
+
+    /** The floor of the sheet's 30..180 range, three 10-second presses down from [defaultRound]. */
     private val shortestRound = "30 s"
 
-    /**
-     * The seconds stepper spans 30..180 in steps of 10, so this many presses reach the floor from
-     * anywhere. From the default 60 s it takes three; the rest are spent only when a previous run
-     * of this test left a longer duration in DataStore, which outlives the app process.
-     */
-    private val maxMinusPresses = 15
+    @Before
+    fun launchWithCleanState() {
+        clearPersistedState()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+    }
+
+    @After
+    fun closeActivity() {
+        if (this::scenario.isInitialized) scenario.close()
+    }
 
     @Test
     fun playsOneTurnAndHandsOverToTheNextTeam() {
@@ -94,7 +119,8 @@ class GameFlowTest {
         rule.onNodeWithText(roundOver).assertIsDisplayed()
 
         // The word left on screen when the clock ran out is recorded as a miss, so three correct
-        // calls out of four drawn words score 3. The number counts up from 0 on arrival.
+        // calls out of four drawn words score 3 — with the skip penalty off, as asserted below.
+        // The number counts up from 0 on arrival.
         rule.waitUntil(UI_TIMEOUT) { nodesWithText("3") > 0 }
         rule.onAllNodesWithText("3").onFirst().assertIsDisplayed()
 
@@ -115,24 +141,47 @@ class GameFlowTest {
     }
 
     /**
-     * Opens the settings sheet and walks the round duration down to its 30 s floor, so the round
-     * this test sits through is as short as the app allows.
+     * Opens the settings sheet, checks that it really did come up on defaults, and walks the round
+     * duration down to its 30 s floor so the round this test sits through is as short as the app
+     * allows.
      */
     private fun shortenRoundToThirtySeconds() {
         rule.onNodeWithContentDescription(settingsDescription).performClick()
         rule.waitUntil(UI_TIMEOUT) { nodesWithText(save) == 1 }
 
-        var presses = 0
-        while (presses < maxMinusPresses && nodesWithText(shortestRound) == 0) {
-            rule.onNodeWithContentDescription(shortenRound).performClick()
-            presses++
-        }
+        // Both assertions double as a check that [clearPersistedState] worked: if a previous run's
+        // settings had survived, this is where the test stops, with a message that says so, rather
+        // than sitting through a three-minute round or scoring 2 instead of 3 further down.
+        rule.onNodeWithText(defaultRound).assertIsDisplayed()
+        rule.onNodeWithText(skipPenalty).assertIsOff()
+
+        repeat(3) { rule.onNodeWithContentDescription(shortenRound).performClick() }
         rule.onNodeWithText(shortestRound).assertIsDisplayed()
 
         // The sheet scrolls when the screen is short, and a click needs the node's centre on screen.
         rule.onNodeWithText(save).performScrollTo().performClick()
         // "Spremi" only closes the sheet once its hide animation has finished.
         rule.waitUntil(UI_TIMEOUT) { nodesWithText(save) == 0 }
+    }
+
+    /**
+     * Deletes the two preference stores so the app starts on [com.filipfrlic.alias.domain.model.GameSettings]
+     * defaults with no game to resume. The paths come from the same `preferencesDataStoreFile`
+     * helper `AppContainer` uses, so the names cannot drift apart (they resolve to
+     * `files/datastore/<name>.preferences_pb`).
+     *
+     * This has to run before the activity is launched, and it only truly resets the app once per
+     * process: `AliasApp` builds both `DataStore` instances in `onCreate`, and once one of them has
+     * read its file it serves from an in-memory cache that deleting the file no longer touches.
+     * Reads only start when a screen collects, which is after the launch below — so a single test
+     * method per process is clean. If a second `@Test` is ever added to this class, give the module
+     * `clearPackageData` instead of relying on this.
+     */
+    private fun clearPersistedState() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        listOf("settings", "game").forEach { name ->
+            context.preferencesDataStoreFile(name).delete()
+        }
     }
 
     /**

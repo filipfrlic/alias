@@ -230,8 +230,7 @@ The resulting files:
 | File | Canvas | Used by |
 | --- | --- | --- |
 | `res/drawable/ic_launcher_background.xml` | 108 dp | adaptive icon background, flat `#6A21D1` |
-| `res/drawable/ic_launcher_foreground.xml` | 108 dp | adaptive icon foreground |
-| `res/drawable/ic_launcher_monochrome.xml` | 108 dp | Android 13+ themed icon |
+| `res/drawable/ic_launcher_foreground.xml` | 108 dp | adaptive icon foreground, and the Android 13+ themed icon — a `<monochrome>` layer is drawn from its alpha alone, and the foreground is already opaque paths on transparency |
 | `res/drawable/splash_logo.xml` | 288 dp | `windowSplashScreenAnimatedIcon` |
 
 `res/mipmap-*/ic_launcher*.webp` are the legacy raster icons and are only used on **API 24–25**,
