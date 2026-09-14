@@ -34,6 +34,7 @@ import com.filipfrlic.alias.di.AppViewModelProvider
 import com.filipfrlic.alias.domain.model.GamePhase
 import com.filipfrlic.alias.domain.model.TeamDraft
 import com.filipfrlic.alias.ui.game.GameViewModel
+import com.filipfrlic.alias.ui.home.HomeScreen
 import com.filipfrlic.alias.ui.home.HomeViewModel
 import com.filipfrlic.alias.ui.setup.SetupViewModel
 import kotlinx.coroutines.launch
@@ -88,13 +89,7 @@ fun AliasNavHost(
                 }
             }
 
-            PlaceholderScreen(
-                title = stringResource(R.string.app_name),
-                actions = buildList {
-                    add(PlaceholderAction(stringResource(R.string.new_game), onNewGame))
-                    if (hasSavedGame) add(PlaceholderAction(stringResource(R.string.resume_game), onResume))
-                },
-            )
+            HomeScreen(hasSavedGame, onNewGame, onResume)
         }
 
         composable<SetupRoute> {
