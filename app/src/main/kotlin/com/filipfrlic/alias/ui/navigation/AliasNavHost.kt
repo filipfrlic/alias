@@ -5,15 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,10 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -32,7 +21,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
-import com.filipfrlic.alias.R
 import com.filipfrlic.alias.di.AppViewModelProvider
 import com.filipfrlic.alias.domain.model.GamePhase
 import com.filipfrlic.alias.domain.model.TeamDraft
@@ -56,9 +44,8 @@ private const val EXIT_MILLIS = 200
 private const val SLIDE_FRACTION = 3
 
 /**
- * The whole navigation graph. Screens are placeholders here; each screen task replaces the body of
- * its own `composable<Route>` block and keeps the callbacks declared alongside it, so the wiring
- * between screens is decided once, in this file.
+ * The whole navigation graph. Each screen is a plain composable taking state and callbacks, so the
+ * wiring between them is decided once, in this file, rather than spread across the screens.
  *
  * ## Why [GameViewModel] is scoped to the activity
  * The obvious home for it is the [GameGraphRoute] nav graph entry, obtained with
@@ -300,30 +287,4 @@ fun AliasNavHost(
  */
 private suspend fun navigateOnMain(block: () -> Unit) {
     withContext(Dispatchers.Main.immediate) { block() }
-}
-
-/** A tappable line on a placeholder screen; replaced by real controls as screens land. */
-private data class PlaceholderAction(val label: String, val onClick: () -> Unit)
-
-@Composable
-private fun PlaceholderScreen(title: String, actions: List<PlaceholderAction> = emptyList()) {
-    Box(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(text = title, style = MaterialTheme.typography.headlineMedium)
-            actions.forEach { action ->
-                Text(
-                    text = action.label,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.clickable(onClick = action.onClick),
-                )
-            }
-        }
-    }
 }
