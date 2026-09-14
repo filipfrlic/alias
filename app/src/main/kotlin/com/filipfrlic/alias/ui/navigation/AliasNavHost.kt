@@ -137,7 +137,9 @@ fun AliasNavHost(
                 // the tap on "Kreni".
                 LaunchedEffect(state?.phase) {
                     if (state?.phase == GamePhase.PLAYING) {
-                        navController.navigate(PlayRoute)
+                        // launchSingleTop: a stale PLAYING phase re-observed on re-entry to this
+                        // destination (e.g. process restore) must not push a duplicate PlayRoute.
+                        navController.navigate(PlayRoute) { launchSingleTop = true }
                     }
                 }
 

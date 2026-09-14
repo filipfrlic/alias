@@ -12,6 +12,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +23,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
@@ -32,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -84,7 +89,9 @@ fun TurnIntroScreen(
     onAbandon: () -> Unit,
 ) {
     var showAbandonDialog by remember { mutableStateOf(false) }
-    BackHandler { showAbandonDialog = true }
+    // Disabled during the "3, 2, 1" lead-in: a back-press must not be able to interrupt it (the
+    // full-screen scrim below independently blocks taps on the abandon icon and "Kreni").
+    BackHandler(enabled = preCountdown == null) { showAbandonDialog = true }
 
     val team = state.currentTeam
     val teamColor = TeamColors[team.colorIndex.mod(TeamColors.size)]
@@ -112,36 +119,45 @@ fun TurnIntroScreen(
                 .safeDrawingPadding()
                 .padding(horizontal = 20.dp),
         ) {
-            TopBar(
-                roundNumber = state.roundNumber,
-                onAbandonClick = { showAbandonDialog = true },
-            )
-
+            // Scrollable so a game with up to 8 teams (a tall ScoreBoard) never collapses the
+            // avatar/name/role rows above it to zero height; only the "Kreni" button stays pinned.
             Column(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxWidth()
-                    .weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+                    .verticalScroll(rememberScrollState()),
             ) {
-                TeamAvatar(team = team, size = 88.dp)
-                Spacer(modifier = Modifier.height(12.dp))
-                TeamNameLabel(name = team.name)
-                Spacer(modifier = Modifier.height(28.dp))
-                RoleRow(label = stringResource(R.string.explains), name = team.explainer, delayMillis = 0)
-                Spacer(modifier = Modifier.height(10.dp))
-                RoleRow(
-                    label = stringResource(R.string.guesses),
-                    name = team.guesser,
-                    delayMillis = RoleRowStaggerMillis,
+                TopBar(
+                    roundNumber = state.roundNumber,
+                    abandonEnabled = preCountdown == null,
+                    onAbandonClick = { showAbandonDialog = true },
+                )
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    TeamAvatar(team = team, size = 88.dp)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    TeamNameLabel(name = team.name)
+                    Spacer(modifier = Modifier.height(28.dp))
+                    RoleRow(label = stringResource(R.string.explains), name = team.explainer, delayMillis = 0)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    RoleRow(
+                        label = stringResource(R.string.guesses),
+                        name = team.guesser,
+                        delayMillis = RoleRowStaggerMillis,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                ScoreBoard(
+                    teams = state.teams,
+                    highlightTeamId = team.id,
+                    target = state.settings.pointsToWin,
                 )
             }
-
-            ScoreBoard(
-                teams = state.teams,
-                highlightTeamId = team.id,
-                target = state.settings.pointsToWin,
-            )
 
             GlowButton(
                 text = stringResource(R.string.go),
@@ -168,7 +184,7 @@ fun TurnIntroScreen(
 }
 
 @Composable
-private fun TopBar(roundNumber: Int, onAbandonClick: () -> Unit) {
+private fun TopBar(roundNumber: Int, abandonEnabled: Boolean, onAbandonClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -183,12 +199,14 @@ private fun TopBar(roundNumber: Int, onAbandonClick: () -> Unit) {
         ) {
             Text(
                 text = stringResource(R.string.round_n, roundNumber),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = AliasColors.OnBackground,
             )
         }
 
-        IconButton(onClick = onAbandonClick) {
+        // Disabled during the pre-countdown so a tap cannot open the abandon dialog mid lead-in;
+        // the full-screen scrim also blocks the tap, this is belt-and-suspenders for a11y taps.
+        IconButton(onClick = onAbandonClick, enabled = abandonEnabled) {
             Icon(
                 imageVector = Icons.Rounded.Close,
                 contentDescription = stringResource(R.string.cd_abandon),
@@ -253,28 +271,41 @@ private fun RoleRow(label: String, name: String, delayMillis: Int) {
     }
 }
 
-/** Full-screen "3, 2, 1" lead-in painted over the whole turn-intro layout. */
+/**
+ * Full-screen "3, 2, 1" lead-in painted over the whole turn-intro layout. Blocks every tap so
+ * nothing underneath (the abandon icon, "Kreni") reacts while it is up.
+ */
 @Composable
 private fun PreCountdownScrim(number: Int) {
+    // AnimatedContent only animates a transition, not the state it mounts with — starting this at
+    // null and stepping it to `number` a moment later (rather than seeding it with `number`
+    // directly) means even the very first digit ("3") plays the same pop-in as every digit after
+    // it, instead of appearing fully formed.
+    var shown by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(number) { shown = number }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AliasColors.Background.copy(alpha = ScrimAlpha)),
+            .background(AliasColors.Background.copy(alpha = ScrimAlpha))
+            .pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.Center,
     ) {
         AnimatedContent(
-            targetState = number,
+            targetState = shown,
             transitionSpec = {
                 (scaleIn(initialScale = 0.5f, animationSpec = Motion.bouncy()) + fadeIn())
                     .togetherWith(scaleOut(targetScale = 0.5f) + fadeOut())
             },
             label = "PreCountdown",
         ) { digit ->
-            Text(
-                text = digit.toString(),
-                style = MaterialTheme.typography.displayLarge,
-                color = AliasColors.OnBackground,
-            )
+            if (digit != null) {
+                Text(
+                    text = digit.toString(),
+                    style = MaterialTheme.typography.displayLarge,
+                    color = AliasColors.OnBackground,
+                )
+            }
         }
     }
 }
