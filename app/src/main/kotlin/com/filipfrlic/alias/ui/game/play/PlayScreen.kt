@@ -69,6 +69,7 @@ import com.filipfrlic.alias.domain.model.RoundWord
 import com.filipfrlic.alias.domain.model.Team
 import com.filipfrlic.alias.ui.components.AbandonGameDialog
 import com.filipfrlic.alias.ui.components.CountdownRing
+import com.filipfrlic.alias.ui.components.FullTintOffset
 import com.filipfrlic.alias.ui.components.GlowButton
 import com.filipfrlic.alias.ui.components.GlowVariant
 import com.filipfrlic.alias.ui.components.TeamAvatar
@@ -89,12 +90,6 @@ private val RingSize = 120.dp
 
 /** Last seconds of the round that get a haptic tick. */
 private const val UrgentSeconds = 5
-
-/**
- * Drag distance, in px, at which [WordCard] is fully tinted (it is the card's own constant). A card
- * that leaves on a button tap is pinned this far out, so it carries the verdict's colour with it.
- */
-private const val FullTintPx = 300f
 
 /** Ceiling on the offset handed to the card, so a long drag cannot tilt it absurdly. */
 private const val MaxDragPx = 600f
@@ -226,7 +221,7 @@ fun PlayScreen(
                                     // The card leaves from exactly where the finger let go, never
                                     // from less far out than a full tint.
                                     currentMarkFrom(
-                                        max(abs(released), FullTintPx) * sign(released),
+                                        max(abs(released), FullTintOffset) * sign(released),
                                     )
                                 } else {
                                     scope.launch { offsetX.animateTo(0f, Motion.bouncy()) }
@@ -285,14 +280,14 @@ fun PlayScreen(
                 val hasWord = state.currentWord != null
                 GlowButton(
                     text = stringResource(R.string.skip),
-                    onClick = { markFrom(-FullTintPx) },
+                    onClick = { markFrom(-FullTintOffset) },
                     modifier = Modifier.weight(1f),
                     enabled = hasWord,
                     variant = GlowVariant.Skip,
                 )
                 GlowButton(
                     text = stringResource(R.string.correct),
-                    onClick = { markFrom(FullTintPx) },
+                    onClick = { markFrom(FullTintOffset) },
                     modifier = Modifier.weight(1f),
                     enabled = hasWord,
                     variant = GlowVariant.Correct,
