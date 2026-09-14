@@ -190,10 +190,9 @@ fun AliasNavHost(
                     }
                 }
 
-                val currentState = state
-                if (currentState != null) {
+                rememberLastNonNull(state)?.let { game ->
                     TurnIntroScreen(
-                        state = currentState,
+                        state = game,
                         preCountdown = preCountdown,
                         onBegin = onGo,
                         onAbandon = onAbandon,
@@ -219,7 +218,7 @@ fun AliasNavHost(
                     }
                 }
 
-                state?.let { game ->
+                rememberLastNonNull(state)?.let { game ->
                     PlayScreen(
                         state = game,
                         secondsLeft = secondsLeft,
@@ -287,4 +286,24 @@ fun AliasNavHost(
  */
 private suspend fun navigateOnMain(block: () -> Unit) {
     withContext(Dispatchers.Main.immediate) { block() }
+}
+
+/**
+ * The last non-null [value] this call site has seen, so a screen can outlive the state it draws.
+ *
+ * [GameViewModel.abandon] nulls the game state and the destination then navigates away, but the
+ * destination is not removed from the composition until its exit transition has finished. Rendering
+ * straight off the live state left the turn-intro and play screens drawing nothing for those ~200 ms
+ * — the content vanished and an empty background slid to the home screen. Holding the last state
+ * means the screen fades out still showing what the player was looking at.
+ *
+ * A plain [remember] would be enough for the retention, but the value has to be *observable* so the
+ * first non-null state arriving after a null one actually draws.
+ */
+@Composable
+private fun <T : Any> rememberLastNonNull(value: T?): T? {
+    // Written before it is read in the same composition, so this never invalidates a recorded read.
+    val held = remember { mutableStateOf<T?>(null) }
+    if (value != null) held.value = value
+    return held.value
 }
