@@ -17,7 +17,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -42,7 +45,9 @@ import com.filipfrlic.alias.ui.home.HomeScreen
 import com.filipfrlic.alias.ui.home.HomeViewModel
 import com.filipfrlic.alias.ui.setup.SetupViewModel
 import com.filipfrlic.alias.ui.setup.TeamSetupScreen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val ENTER_MILLIS = 300
 private const val EXIT_MILLIS = 200
@@ -87,10 +92,28 @@ fun AliasNavHost(
             val homeViewModel: HomeViewModel = viewModel(factory = AppViewModelProvider.Factory)
             val hasSavedGame by homeViewModel.hasSavedGame.collectAsStateWithLifecycle()
 
+            // resume() suspends, so "Nastavi igru" stays tappable while it runs; without this latch
+            // a double tap pushes two copies of the game graph onto the back stack.
+            var resuming by remember { mutableStateOf(false) }
+
             val onNewGame: () -> Unit = { navController.navigate(SetupRoute) }
             val onResume: () -> Unit = {
-                scope.launch {
-                    if (gameViewModel.resume()) navController.navigate(GameGraphRoute)
+                if (!resuming) {
+                    resuming = true
+                    scope.launch {
+                        try {
+                            if (gameViewModel.resume()) {
+                                navigateOnMain { navController.navigate(GameGraphRoute) }
+                            } else {
+                                // Nothing to resume: the button stays usable.
+                                resuming = false
+                            }
+                        } catch (t: Throwable) {
+                            // Never strand the button — a failed resume has to be retryable.
+                            resuming = false
+                            throw t
+                        }
+                    }
                 }
             }
 
@@ -103,10 +126,25 @@ fun AliasNavHost(
             val canStart by setupViewModel.canStart.collectAsStateWithLifecycle()
             val settings by setupViewModel.settings.collectAsStateWithLifecycle()
 
+            // newGame() suspends, so "Pokreni igru" stays tappable while it runs; without this
+            // latch a double tap builds two games and pushes two copies of the game graph.
+            var starting by remember { mutableStateOf(false) }
+
             val onStart: (List<TeamDraft>) -> Unit = { drafts ->
-                scope.launch {
-                    gameViewModel.newGame(drafts)
-                    navController.navigate(GameGraphRoute) { popUpTo(HomeRoute) }
+                if (!starting) {
+                    starting = true
+                    scope.launch {
+                        try {
+                            gameViewModel.newGame(drafts)
+                            navigateOnMain {
+                                navController.navigate(GameGraphRoute) { popUpTo(HomeRoute) }
+                            }
+                        } catch (t: Throwable) {
+                            // Never strand the button — a failed start has to be retryable.
+                            starting = false
+                            throw t
+                        }
+                    }
                 }
             }
             val onBack: () -> Unit = { navController.popBackStack() }
@@ -226,6 +264,23 @@ fun AliasNavHost(
             }
         }
     }
+}
+
+/**
+ * Runs [block] — a `NavController` call — on the main thread.
+ *
+ * Navigation that follows a suspending call must not be left wherever the continuation happens to
+ * land. [GameViewModel.newGame] and [GameViewModel.resume] suspend on DataStore, whose continuation
+ * can resume on a DataStore worker thread; `NavController.navigate` then drives the back stack
+ * entry's `LifecycleRegistry`, and `setCurrentState` is main-thread only. On device this survives by
+ * luck: `rememberCoroutineScope` hands back `AndroidUiDispatcher`, which re-dispatches to the main
+ * thread. A Compose test `Recomposer` running on an unconfined dispatcher does not, and the same
+ * code crashes with "Method setCurrentState must be called on the main thread". Pinning the
+ * navigation makes the thread a property of this code rather than of whoever supplied the
+ * dispatcher.
+ */
+private suspend fun navigateOnMain(block: () -> Unit) {
+    withContext(Dispatchers.Main.immediate) { block() }
 }
 
 /** A tappable line on a placeholder screen; replaced by real controls as screens land. */
