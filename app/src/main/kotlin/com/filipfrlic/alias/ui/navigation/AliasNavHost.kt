@@ -35,6 +35,7 @@ import com.filipfrlic.alias.domain.model.GamePhase
 import com.filipfrlic.alias.domain.model.TeamDraft
 import com.filipfrlic.alias.ui.game.GameViewModel
 import com.filipfrlic.alias.ui.game.over.GameOverScreen
+import com.filipfrlic.alias.ui.game.play.PlayScreen
 import com.filipfrlic.alias.ui.game.review.RoundReviewScreen
 import com.filipfrlic.alias.ui.game.turn.TurnIntroScreen
 import com.filipfrlic.alias.ui.home.HomeScreen
@@ -162,6 +163,10 @@ fun AliasNavHost(
 
                 val onCorrect: () -> Unit = { gameViewModel.markWord(correct = true) }
                 val onSkip: () -> Unit = { gameViewModel.markWord(correct = false) }
+                val onAbandon: () -> Unit = {
+                    gameViewModel.abandon()
+                    navController.navigate(HomeRoute) { popUpTo(HomeRoute) { inclusive = true } }
+                }
 
                 // The round ends on the clock, not on a tap, so the move to review is state-driven.
                 LaunchedEffect(state?.phase) {
@@ -170,13 +175,14 @@ fun AliasNavHost(
                     }
                 }
 
-                PlaceholderScreen(
-                    title = stringResource(R.string.seconds_format, secondsLeft),
-                    actions = listOf(
-                        PlaceholderAction(stringResource(R.string.correct), onCorrect),
-                        PlaceholderAction(stringResource(R.string.skip), onSkip),
-                    ),
-                )
+                state?.let { game ->
+                    PlayScreen(
+                        state = game,
+                        secondsLeft = secondsLeft,
+                        onMark = { correct -> if (correct) onCorrect() else onSkip() },
+                        onAbandon = onAbandon,
+                    )
+                }
             }
 
             composable<ReviewRoute> {
