@@ -36,7 +36,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -270,7 +269,7 @@ private fun TeamCard(
 
                 TeamTextField(
                     resetKey = team.id,
-                    draft = team.name,
+                    initialDraft = team.name,
                     onDraftChange = { onUpdateTeam(team.id, it, null, null) },
                     placeholder = stringResource(R.string.default_team_name, index + 1),
                     colors = fieldColors,
@@ -299,7 +298,7 @@ private fun TeamCard(
             Row(horizontalArrangement = Arrangement.spacedBy(FieldSpacing)) {
                 TeamTextField(
                     resetKey = team.id,
-                    draft = team.player1,
+                    initialDraft = team.player1,
                     onDraftChange = { onUpdateTeam(team.id, null, it, null) },
                     placeholder = stringResource(R.string.player_1),
                     colors = fieldColors,
@@ -307,7 +306,7 @@ private fun TeamCard(
                 )
                 TeamTextField(
                     resetKey = team.id,
-                    draft = team.player2,
+                    initialDraft = team.player2,
                     onDraftChange = { onUpdateTeam(team.id, null, null, it) },
                     placeholder = stringResource(R.string.player_2),
                     colors = fieldColors,
@@ -319,48 +318,42 @@ private fun TeamCard(
 }
 
 /**
- * One field of a team card, buffered against the round trip through the view model.
+ * One field of a team card. **The field owns its text; nothing syncs back in.**
  *
- * Rendering [draft] directly would send every keystroke out to the view model and wait a
- * recomposition for it to come back, which can cut an in-progress IME composition in half — which
- * is how the Croatian diacritics are typed. So the field renders its own [text] and only follows
- * the draft when the draft moved for some *other* reason than this field pushing it.
+ * This is safe because the field is the single writer of the draft field it edits.
+ * `SetupViewModel` only ever touches drafts in three ways: `addTeam` appends a fresh blank draft,
+ * `removeTeam` drops one whole draft, and `updateTeam` — whose only caller is this composable's
+ * [onDraftChange]. So a team's name or player name can never change behind this field's back, and
+ * there is nothing an inbound sync could usefully do.
  *
- * Telling those two apart is the whole job, and it is why [lastPushed] exists: it records what this
- * field last sent outwards, so "draft != what I sent" means the change came from elsewhere.
+ * That matters because every attempt at such a sync is a lost-update race. Rendering the draft
+ * directly makes each keystroke wait a recomposition for the view model to echo it back, which can
+ * cut an in-progress IME composition in half — which is how the Croatian diacritics are typed.
+ * Reconciling in a `LaunchedEffect` is worse: the effect is dispatched rather than run inline, so
+ * its body lands a frame or more later, and during a burst of keystrokes — or simply while the
+ * keyboard animates in and frames are slow — it compares against values that have already moved on
+ * and writes stale text back, dropping and reordering characters. Owning the text removes the race
+ * rather than narrowing its window.
  *
- * The draft is deliberately read through [rememberUpdatedState] rather than straight off the
- * parameter. `LaunchedEffect` captures its block when the key changes and then *dispatches* it, so
- * the body runs a frame later — by which time a burst of keystrokes (a swipe keyboard, a fast
- * typist, `adb shell input text`) has already moved both the draft and [text] on. Comparing the
- * captured parameter there would compare a stale value against a live one and write the stale text
- * back, dropping and reordering characters.
+ * [initialDraft] is therefore a **seed, not a binding**: it is read once per [resetKey]. Pass the
+ * team id as [resetKey] so the buffer re-initialises if this slot is ever bound to another team,
+ * and to reseed from blank when the view model is recreated with fresh drafts.
  */
 @Composable
 private fun TeamTextField(
     resetKey: String,
-    draft: String,
+    initialDraft: String,
     onDraftChange: (String) -> Unit,
     placeholder: String,
     colors: TextFieldColors,
     modifier: Modifier = Modifier,
 ) {
-    var text by remember(resetKey) { mutableStateOf(draft) }
-    var lastPushed by remember(resetKey) { mutableStateOf(draft) }
-    val currentDraft by rememberUpdatedState(draft)
-
-    LaunchedEffect(draft) {
-        if (currentDraft != lastPushed) {
-            text = currentDraft
-            lastPushed = currentDraft
-        }
-    }
+    var text by remember(resetKey) { mutableStateOf(initialDraft) }
 
     OutlinedTextField(
         value = text,
         onValueChange = {
             text = it
-            lastPushed = it
             onDraftChange(it)
         },
         modifier = modifier,
