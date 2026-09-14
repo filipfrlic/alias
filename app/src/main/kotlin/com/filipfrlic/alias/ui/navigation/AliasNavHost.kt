@@ -34,6 +34,7 @@ import com.filipfrlic.alias.di.AppViewModelProvider
 import com.filipfrlic.alias.domain.model.GamePhase
 import com.filipfrlic.alias.domain.model.TeamDraft
 import com.filipfrlic.alias.ui.game.GameViewModel
+import com.filipfrlic.alias.ui.game.turn.TurnIntroScreen
 import com.filipfrlic.alias.ui.home.HomeScreen
 import com.filipfrlic.alias.ui.home.HomeViewModel
 import com.filipfrlic.alias.ui.setup.SetupViewModel
@@ -118,23 +119,34 @@ fun AliasNavHost(
         navigation<GameGraphRoute>(startDestination = TurnIntroRoute) {
             composable<TurnIntroRoute> {
                 val state by gameViewModel.state.collectAsStateWithLifecycle()
+                val preCountdown by gameViewModel.preCountdown.collectAsStateWithLifecycle()
 
-                val onGo: () -> Unit = {
-                    gameViewModel.beginTurn()
-                    navController.navigate(PlayRoute)
-                }
+                val onGo: () -> Unit = { gameViewModel.beginTurn() }
                 val onAbandon: () -> Unit = {
                     gameViewModel.abandon()
                     navController.navigate(HomeRoute) { popUpTo(HomeRoute) { inclusive = true } }
                 }
 
-                PlaceholderScreen(
-                    title = stringResource(R.string.round_n, state?.roundNumber ?: 1),
-                    actions = listOf(
-                        PlaceholderAction(stringResource(R.string.go), onGo),
-                        PlaceholderAction(stringResource(R.string.abandon), onAbandon),
-                    ),
-                )
+                // beginTurn() runs the "3, 2, 1" lead-in itself and only then flips the phase to
+                // PLAYING, so the move to the play screen follows that state change rather than
+                // the tap on "Kreni".
+                LaunchedEffect(state?.phase) {
+                    if (state?.phase == GamePhase.PLAYING) {
+                        // launchSingleTop: a stale PLAYING phase re-observed on re-entry to this
+                        // destination (e.g. process restore) must not push a duplicate PlayRoute.
+                        navController.navigate(PlayRoute) { launchSingleTop = true }
+                    }
+                }
+
+                val currentState = state
+                if (currentState != null) {
+                    TurnIntroScreen(
+                        state = currentState,
+                        preCountdown = preCountdown,
+                        onBegin = onGo,
+                        onAbandon = onAbandon,
+                    )
+                }
             }
 
             composable<PlayRoute> {
