@@ -3,8 +3,11 @@ package com.filipfrlic.alias.ui.game.review
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,7 +16,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,6 +90,19 @@ fun RoundReviewScreen(
     BackHandler {}
 
     val score = GameEngine.roundScore(state)
+
+    // Hoisted above the list so a row that is disposed and recomposed by scrolling (not a genuine
+    // first appearance) can tell it is not part of the initial entrance and should skip straight
+    // to visible. Survives recomposition/process death for as long as this round's review screen
+    // instance lives; a fresh visit to this route (next round) gets its own back-stack entry and
+    // therefore a fresh `false`.
+    val entranceDone = rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val lastIndex = (state.roundWords.size - 1).coerceAtLeast(0)
+        val maxDelayMillis = lastIndex.coerceAtMost(STAGGER_CAP_ROWS - 1) * STAGGER_STEP_MILLIS
+        delay(maxDelayMillis.toLong())
+        entranceDone.value = true
+    }
 
     Column(
         modifier = Modifier
@@ -151,6 +168,7 @@ fun RoundReviewScreen(
                     ReviewRow(
                         roundWord = roundWord,
                         index = index,
+                        entranceDone = entranceDone.value,
                         onToggle = { onToggle(index) },
                         modifier = Modifier.animateItem(),
                     )
@@ -178,25 +196,34 @@ private fun RoundScore(score: Int, modifier: Modifier = Modifier) {
     val countUp = remember { Animatable(0f) }
     var countUpDone by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        countUp.animateTo(
-            targetValue = score.toFloat(),
-            animationSpec = tween(durationMillis = SCORE_COUNT_UP_MILLIS, easing = Motion.Emphasized),
-        )
-        countUpDone = true
+    // Keyed on `score`, not `Unit`: a toggle below can change the target mid count-up, and this
+    // restarts `animateTo` from wherever the animation currently sits towards the new target
+    // instead of running to completion against a now-stale value. Once the count-up has finished
+    // once, `countUpDone` short-circuits the body so later score changes only drive the roll below.
+    LaunchedEffect(score) {
+        if (!countUpDone) {
+            countUp.animateTo(
+                targetValue = score.toFloat(),
+                animationSpec = tween(durationMillis = SCORE_COUNT_UP_MILLIS, easing = Motion.Emphasized),
+            )
+            countUpDone = true
+        }
     }
 
+    // One AnimatedContent for both phases so the roll's first transition seeds from wherever the
+    // count-up left off, rather than jumping: while counting, displayedScore tracks the animating
+    // float every frame and transitionSpec plays no transition (each frame's value is only ever
+    // shown, never animated between); once done, displayedScore is the real score and later
+    // changes use the up/down roll.
+    val displayedScore = if (countUpDone) score else countUp.value.roundToInt()
+
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        if (!countUpDone) {
-            Text(
-                text = "${countUp.value.roundToInt()}",
-                style = MaterialTheme.typography.displayLarge,
-                color = AliasColors.OnBackground,
-            )
-        } else {
-            AnimatedContent(
-                targetState = score,
-                transitionSpec = {
+        AnimatedContent(
+            targetState = displayedScore,
+            transitionSpec = {
+                if (!countUpDone) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
                     val goingUp = targetState > initialState
                     val enter = slideInVertically(animationSpec = Motion.snappy()) { height ->
                         if (goingUp) height else -height
@@ -205,36 +232,44 @@ private fun RoundScore(score: Int, modifier: Modifier = Modifier) {
                         if (goingUp) -height else height
                     } + fadeOut(Motion.snappy())
                     enter togetherWith exit
-                },
-                label = "RoundScoreRoll",
-            ) { animatedScore ->
-                Text(
-                    text = "$animatedScore",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = AliasColors.OnBackground,
-                )
-            }
+                }
+            },
+            label = "RoundScoreRoll",
+        ) { animatedScore ->
+            Text(
+                text = "$animatedScore",
+                style = MaterialTheme.typography.displayLarge,
+                color = AliasColors.OnBackground,
+            )
         }
     }
 }
 
-/** One drawn word with its correct/skip toggle. Enters with a stagger the first time it is shown. */
+/**
+ * One drawn word with its correct/skip toggle. Enters with a stagger the first time the review's
+ * entrance sequence plays; a row that is disposed by scrolling out and later recomposed (either
+ * because the entrance has since finished, or because the row is being composed again after
+ * scrolling back) seeds its [MutableTransitionState] already visible instead of replaying.
+ */
 @Composable
 private fun ReviewRow(
     roundWord: RoundWord,
     index: Int,
+    entranceDone: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var visible by remember { mutableStateOf(false) }
+    val visibleState = remember { MutableTransitionState(entranceDone) }
     LaunchedEffect(Unit) {
-        val delayMillis = index.coerceAtMost(STAGGER_CAP_ROWS - 1) * STAGGER_STEP_MILLIS
-        delay(delayMillis.toLong())
-        visible = true
+        if (!entranceDone) {
+            val delayMillis = index.coerceAtMost(STAGGER_CAP_ROWS - 1) * STAGGER_STEP_MILLIS
+            delay(delayMillis.toLong())
+        }
+        visibleState.targetState = true
     }
 
     AnimatedVisibility(
-        visible = visible,
+        visibleState = visibleState,
         modifier = modifier,
         enter = fadeIn(tween(Motion.Normal)) + slideInVertically(tween(Motion.Normal)) { it / 4 },
     ) {
@@ -275,7 +310,7 @@ private fun ReviewToggleChip(correct: Boolean, onToggle: () -> Unit, modifier: M
             .clip(ChipShape)
             .background(accent.copy(alpha = 0.18f))
             .border(1.dp, accent, ChipShape)
-            .clickable(onClick = onToggle, role = Role.Button)
+            .toggleable(value = correct, role = Role.Switch, onValueChange = { onToggle() })
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
