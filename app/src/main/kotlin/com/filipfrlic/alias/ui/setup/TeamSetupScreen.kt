@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -136,10 +135,9 @@ fun TeamSetupScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                // safeDrawing is systemBars ∪ ime ∪ displayCutout, so this lifts the whole column
+                // above the keyboard on its own; a separate imePadding() would be dead weight.
                 .safeDrawingPadding()
-                // safeDrawing already covers the IME and consumes it, so this is a no-op belt to
-                // the braces: it keeps the screen correct if the root padding ever changes.
-                .imePadding()
                 .padding(horizontal = ScreenPadding),
         ) {
             SetupTopBar(onBack = onBack, onOpenSettings = { settingsOpen = true })
@@ -244,6 +242,19 @@ private fun TeamCard(
     val accent = TeamColors[index % TeamColors.size]
     val fieldColors = teamFieldColors()
 
+    // Each field keeps its own buffer rather than reading straight from the draft. Sending every
+    // keystroke to the view model and waiting for it to come back around can cut an in-progress
+    // IME composition in half, which is exactly how the Croatian diacritics are typed. Edits still
+    // propagate outwards immediately; the buffer only follows the draft when the draft changes on
+    // its own. Keyed by id so a card that ends up bound to a different team starts over.
+    var name by remember(team.id) { mutableStateOf(team.name) }
+    var player1 by remember(team.id) { mutableStateOf(team.player1) }
+    var player2 by remember(team.id) { mutableStateOf(team.player2) }
+
+    LaunchedEffect(team.name) { if (team.name != name) name = team.name }
+    LaunchedEffect(team.player1) { if (team.player1 != player1) player1 = team.player1 }
+    LaunchedEffect(team.player2) { if (team.player2 != player2) player2 = team.player2 }
+
     Surface(modifier = modifier.fillMaxWidth(), color = AliasColors.Surface, shape = CardShape) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -270,8 +281,11 @@ private fun TeamCard(
                 }
 
                 OutlinedTextField(
-                    value = team.name,
-                    onValueChange = { onUpdateTeam(team.id, it, null, null) },
+                    value = name,
+                    onValueChange = {
+                        name = it
+                        onUpdateTeam(team.id, it, null, null)
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .then(
@@ -301,8 +315,11 @@ private fun TeamCard(
 
             Row(horizontalArrangement = Arrangement.spacedBy(FieldSpacing)) {
                 OutlinedTextField(
-                    value = team.player1,
-                    onValueChange = { onUpdateTeam(team.id, null, it, null) },
+                    value = player1,
+                    onValueChange = {
+                        player1 = it
+                        onUpdateTeam(team.id, null, it, null)
+                    },
                     modifier = Modifier.weight(1f),
                     placeholder = { Text(stringResource(R.string.player_1)) },
                     singleLine = true,
@@ -311,8 +328,11 @@ private fun TeamCard(
                     colors = fieldColors,
                 )
                 OutlinedTextField(
-                    value = team.player2,
-                    onValueChange = { onUpdateTeam(team.id, null, null, it) },
+                    value = player2,
+                    onValueChange = {
+                        player2 = it
+                        onUpdateTeam(team.id, null, null, it)
+                    },
                     modifier = Modifier.weight(1f),
                     placeholder = { Text(stringResource(R.string.player_2)) },
                     singleLine = true,
