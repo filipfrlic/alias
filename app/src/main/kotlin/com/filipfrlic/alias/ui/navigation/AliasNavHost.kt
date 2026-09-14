@@ -176,11 +176,30 @@ fun AliasNavHost(
                 // beginTurn() runs the "3, 2, 1" lead-in itself and only then flips the phase to
                 // PLAYING, so the move to the play screen follows that state change rather than
                 // the tap on "Kreni".
+                //
+                // This is also the landing pad for a resumed game: the game graph always starts at
+                // this destination, so a restored state that is *not* a turn intro has to be
+                // forwarded from here or it dead-ends (a saved REVIEW state left the player on a
+                // turn intro whose "Kreni" did nothing). The pop-up-to semantics mirror the
+                // transitions the review and game-over screens use themselves, so the back stack
+                // stays the same shape however the destination was reached.
                 LaunchedEffect(state?.phase) {
-                    if (state?.phase == GamePhase.PLAYING) {
-                        // launchSingleTop: a stale PLAYING phase re-observed on re-entry to this
-                        // destination (e.g. process restore) must not push a duplicate PlayRoute.
-                        navController.navigate(PlayRoute) { launchSingleTop = true }
+                    when (state?.phase) {
+                        // launchSingleTop: a stale phase re-observed on re-entry to this
+                        // destination (e.g. process restore) must not push a duplicate copy.
+                        GamePhase.PLAYING ->
+                            navController.navigate(PlayRoute) { launchSingleTop = true }
+                        GamePhase.REVIEW ->
+                            navController.navigate(ReviewRoute) {
+                                popUpTo(TurnIntroRoute)
+                                launchSingleTop = true
+                            }
+                        GamePhase.GAME_OVER ->
+                            navController.navigate(GameOverRoute) {
+                                popUpTo(TurnIntroRoute) { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        else -> Unit
                     }
                 }
 
