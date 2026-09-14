@@ -85,6 +85,7 @@ class GameViewModelTest {
         settingsRepo = settingsRepo,
         gameRepo = gameRepo,
         random = Random(1),
+        defaultDispatcher = mainDispatcher,
         preCountdownStepMillis = PRE_STEP,
     )
 
@@ -178,6 +179,72 @@ class GameViewModelTest {
         assertEquals(GamePhase.REVIEW, viewModel.state.value?.phase)
         // exactly one round ran, so exactly one word was recorded
         assertEquals(1, viewModel.state.value?.roundWords?.size)
+    }
+
+    @Test fun `newGame during a running turn cancels the old timer`() = runTest {
+        settingsRepo.update { it.copy(roundSeconds = 10) }
+        val viewModel = viewModel()
+        viewModel.newGame(drafts)
+        advanceUntilIdle()
+
+        viewModel.beginTurn()
+        advanceTimeBy(2_000)
+
+        // starting a fresh game mid-turn must not leave the old countdown running: when it expired
+        // it would hand the new TURN_INTRO state to GameEngine.timeUp, whose phase check throws
+        viewModel.newGame(drafts)
+        advanceTimeBy(20_000)
+        advanceUntilIdle()
+
+        val state = viewModel.state.value!!
+        assertEquals(GamePhase.TURN_INTRO, state.phase)
+        assertNull(state.currentWord)
+        assertEquals(emptyList<RoundWord>(), state.roundWords)
+        assertNull(viewModel.preCountdown.value)
+    }
+
+    @Test fun `resume during a running turn cancels the old timer`() = runTest {
+        settingsRepo.update { it.copy(roundSeconds = 10) }
+        val viewModel = viewModel()
+        viewModel.newGame(drafts)
+        advanceUntilIdle()
+
+        viewModel.beginTurn()
+        advanceTimeBy(2_000)
+
+        viewModel.resume()
+        advanceTimeBy(20_000)
+        advanceUntilIdle()
+
+        val state = viewModel.state.value!!
+        assertEquals(GamePhase.TURN_INTRO, state.phase)
+        assertNull(state.currentWord)
+        assertNull(viewModel.preCountdown.value)
+    }
+
+    @Test fun `abandon mid-turn stops the countdown`() = runTest {
+        settingsRepo.update { it.copy(roundSeconds = 10) }
+        val viewModel = viewModel()
+        viewModel.newGame(drafts)
+        advanceUntilIdle()
+
+        viewModel.beginTurn()
+        advanceTimeBy(PRE_TOTAL + 3_000 + 1)
+        assertEquals(7, viewModel.secondsLeft.value)
+
+        viewModel.abandon()
+        // deliberately not advanceUntilIdle: that would drain a still-running countdown to 0 and
+        // make the "stopped changing" assertion below pass for the wrong reason
+        runCurrent()
+        val afterAbandon = viewModel.secondsLeft.value
+
+        advanceTimeBy(5_000)
+        runCurrent()
+
+        assertEquals(afterAbandon, viewModel.secondsLeft.value)
+        assertNull(viewModel.state.value)
+        assertNull(viewModel.preCountdown.value)
+        assertNull(gameRepo.saved.first())
     }
 
     @Test fun `markWord records the word, draws the next one and saves`() = runTest {
@@ -308,6 +375,30 @@ class GameViewModelTest {
         assertEquals(listOf(0, 0), state.teams.map { it.turnsPlayed })
         assertEquals(0, state.currentTeamIndex)
         assertEquals(state, gameRepo.saved.first())
+    }
+
+    @Test fun `rematch is ignored outside GAME_OVER`() = runTest {
+        val viewModel = viewModel()
+        viewModel.newGame(drafts)
+        advanceUntilIdle()
+        val before = viewModel.state.value
+
+        viewModel.rematch()
+        advanceUntilIdle()
+
+        assertEquals(before, viewModel.state.value)
+    }
+
+    @Test fun `toggleReviewWord is ignored outside REVIEW`() = runTest {
+        val viewModel = viewModel()
+        viewModel.newGame(drafts)
+        advanceUntilIdle()
+        val before = viewModel.state.value
+
+        viewModel.toggleReviewWord(0)
+        advanceUntilIdle()
+
+        assertEquals(before, viewModel.state.value)
     }
 
     @Test fun `abandon clears the saved game and the state`() = runTest {

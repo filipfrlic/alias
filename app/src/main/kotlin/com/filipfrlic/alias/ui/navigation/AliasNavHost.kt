@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,160 +68,153 @@ fun AliasNavHost(
     val scope = rememberCoroutineScope()
     val gameViewModel: GameViewModel = viewModel(factory = AppViewModelProvider.Factory)
 
-    // AliasTheme is a bare MaterialTheme, so nothing provides LocalContentColor and unstyled text
-    // would render in Material's default black on the near-black background. This Surface paints
-    // the app background once and hands every destination the matching content colour.
-    Surface(
+    NavHost(
+        navController = navController,
+        startDestination = HomeRoute,
         modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background,
+        enterTransition = { slideInHorizontally { it / SLIDE_FRACTION } + fadeIn(tween(ENTER_MILLIS)) },
+        exitTransition = { fadeOut(tween(EXIT_MILLIS)) },
+        popEnterTransition = { fadeIn(tween(ENTER_MILLIS)) },
+        popExitTransition = { slideOutHorizontally { it / SLIDE_FRACTION } + fadeOut(tween(EXIT_MILLIS)) },
     ) {
-        NavHost(
-            navController = navController,
-            startDestination = HomeRoute,
-            enterTransition = { slideInHorizontally { it / SLIDE_FRACTION } + fadeIn(tween(ENTER_MILLIS)) },
-            exitTransition = { fadeOut(tween(EXIT_MILLIS)) },
-            popEnterTransition = { fadeIn(tween(ENTER_MILLIS)) },
-            popExitTransition = { slideOutHorizontally { it / SLIDE_FRACTION } + fadeOut(tween(EXIT_MILLIS)) },
-        ) {
-            composable<HomeRoute> {
-                val homeViewModel: HomeViewModel = viewModel(factory = AppViewModelProvider.Factory)
-                val hasSavedGame by homeViewModel.hasSavedGame.collectAsStateWithLifecycle()
+        composable<HomeRoute> {
+            val homeViewModel: HomeViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            val hasSavedGame by homeViewModel.hasSavedGame.collectAsStateWithLifecycle()
 
-                val onNewGame: () -> Unit = { navController.navigate(SetupRoute) }
-                val onResume: () -> Unit = {
-                    scope.launch {
-                        if (gameViewModel.resume()) navController.navigate(GameGraphRoute)
+            val onNewGame: () -> Unit = { navController.navigate(SetupRoute) }
+            val onResume: () -> Unit = {
+                scope.launch {
+                    if (gameViewModel.resume()) navController.navigate(GameGraphRoute)
+                }
+            }
+
+            PlaceholderScreen(
+                title = stringResource(R.string.app_name),
+                actions = buildList {
+                    add(PlaceholderAction(stringResource(R.string.new_game), onNewGame))
+                    if (hasSavedGame) add(PlaceholderAction(stringResource(R.string.resume_game), onResume))
+                },
+            )
+        }
+
+        composable<SetupRoute> {
+            val setupViewModel: SetupViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            val teams by setupViewModel.teams.collectAsStateWithLifecycle()
+            val canStart by setupViewModel.canStart.collectAsStateWithLifecycle()
+
+            val onStart: (List<TeamDraft>) -> Unit = { drafts ->
+                scope.launch {
+                    gameViewModel.newGame(drafts)
+                    navController.navigate(GameGraphRoute) { popUpTo(HomeRoute) }
+                }
+            }
+            val onBack: () -> Unit = { navController.popBackStack() }
+
+            PlaceholderScreen(
+                title = stringResource(R.string.teams),
+                actions = buildList {
+                    if (canStart) add(PlaceholderAction(stringResource(R.string.start_game)) { onStart(teams) })
+                    add(PlaceholderAction(stringResource(R.string.add_team), setupViewModel::addTeam))
+                    add(PlaceholderAction(stringResource(R.string.cd_back), onBack))
+                },
+            )
+        }
+
+        navigation<GameGraphRoute>(startDestination = TurnIntroRoute) {
+            composable<TurnIntroRoute> {
+                val state by gameViewModel.state.collectAsStateWithLifecycle()
+
+                val onGo: () -> Unit = {
+                    gameViewModel.beginTurn()
+                    navController.navigate(PlayRoute)
+                }
+                val onAbandon: () -> Unit = {
+                    gameViewModel.abandon()
+                    navController.navigate(HomeRoute) { popUpTo(HomeRoute) { inclusive = true } }
+                }
+
+                PlaceholderScreen(
+                    title = stringResource(R.string.round_n, state?.roundNumber ?: 1),
+                    actions = listOf(
+                        PlaceholderAction(stringResource(R.string.go), onGo),
+                        PlaceholderAction(stringResource(R.string.abandon), onAbandon),
+                    ),
+                )
+            }
+
+            composable<PlayRoute> {
+                val state by gameViewModel.state.collectAsStateWithLifecycle()
+                val secondsLeft by gameViewModel.secondsLeft.collectAsStateWithLifecycle()
+
+                val onCorrect: () -> Unit = { gameViewModel.markWord(correct = true) }
+                val onSkip: () -> Unit = { gameViewModel.markWord(correct = false) }
+
+                // The round ends on the clock, not on a tap, so the move to review is state-driven.
+                LaunchedEffect(state?.phase) {
+                    if (state?.phase == GamePhase.REVIEW) {
+                        navController.navigate(ReviewRoute) { popUpTo(TurnIntroRoute) }
                     }
                 }
 
                 PlaceholderScreen(
-                    title = stringResource(R.string.app_name),
-                    actions = buildList {
-                        add(PlaceholderAction(stringResource(R.string.new_game), onNewGame))
-                        if (hasSavedGame) add(PlaceholderAction(stringResource(R.string.resume_game), onResume))
-                    },
+                    title = stringResource(R.string.seconds_format, secondsLeft),
+                    actions = listOf(
+                        PlaceholderAction(stringResource(R.string.correct), onCorrect),
+                        PlaceholderAction(stringResource(R.string.skip), onSkip),
+                    ),
                 )
             }
 
-            composable<SetupRoute> {
-                val setupViewModel: SetupViewModel = viewModel(factory = AppViewModelProvider.Factory)
-                val teams by setupViewModel.teams.collectAsStateWithLifecycle()
-                val canStart by setupViewModel.canStart.collectAsStateWithLifecycle()
+            composable<ReviewRoute> {
+                val state by gameViewModel.state.collectAsStateWithLifecycle()
 
-                val onStart: (List<TeamDraft>) -> Unit = { drafts ->
-                    scope.launch {
-                        gameViewModel.newGame(drafts)
-                        navController.navigate(GameGraphRoute) { popUpTo(HomeRoute) }
-                    }
-                }
-                val onBack: () -> Unit = { navController.popBackStack() }
+                val onToggleWord: (Int) -> Unit = gameViewModel::toggleReviewWord
+                val onContinue: () -> Unit = gameViewModel::continueAfterReview
 
-                PlaceholderScreen(
-                    title = stringResource(R.string.teams),
-                    actions = buildList {
-                        if (canStart) add(PlaceholderAction(stringResource(R.string.start_game)) { onStart(teams) })
-                        add(PlaceholderAction(stringResource(R.string.add_team), setupViewModel::addTeam))
-                        add(PlaceholderAction(stringResource(R.string.cd_back), onBack))
-                    },
-                )
-            }
-
-            navigation<GameGraphRoute>(startDestination = TurnIntroRoute) {
-                composable<TurnIntroRoute> {
-                    val state by gameViewModel.state.collectAsStateWithLifecycle()
-
-                    val onGo: () -> Unit = {
-                        gameViewModel.beginTurn()
-                        navController.navigate(PlayRoute)
-                    }
-                    val onAbandon: () -> Unit = {
-                        gameViewModel.abandon()
-                        navController.navigate(HomeRoute) { popUpTo(HomeRoute) { inclusive = true } }
-                    }
-
-                    PlaceholderScreen(
-                        title = stringResource(R.string.round_n, state?.roundNumber ?: 1),
-                        actions = listOf(
-                            PlaceholderAction(stringResource(R.string.go), onGo),
-                            PlaceholderAction(stringResource(R.string.abandon), onAbandon),
-                        ),
-                    )
-                }
-
-                composable<PlayRoute> {
-                    val state by gameViewModel.state.collectAsStateWithLifecycle()
-                    val secondsLeft by gameViewModel.secondsLeft.collectAsStateWithLifecycle()
-
-                    val onCorrect: () -> Unit = { gameViewModel.markWord(correct = true) }
-                    val onSkip: () -> Unit = { gameViewModel.markWord(correct = false) }
-
-                    // The round ends on the clock, not on a tap, so the move to review is state-driven.
-                    LaunchedEffect(state?.phase) {
-                        if (state?.phase == GamePhase.REVIEW) {
-                            navController.navigate(ReviewRoute) { popUpTo(TurnIntroRoute) }
-                        }
-                    }
-
-                    PlaceholderScreen(
-                        title = stringResource(R.string.seconds_format, secondsLeft),
-                        actions = listOf(
-                            PlaceholderAction(stringResource(R.string.correct), onCorrect),
-                            PlaceholderAction(stringResource(R.string.skip), onSkip),
-                        ),
-                    )
-                }
-
-                composable<ReviewRoute> {
-                    val state by gameViewModel.state.collectAsStateWithLifecycle()
-
-                    val onToggleWord: (Int) -> Unit = gameViewModel::toggleReviewWord
-                    val onContinue: () -> Unit = gameViewModel::continueAfterReview
-
-                    // continueAfterReview decides whether the match is over, so the destination follows
-                    // the phase it lands on rather than being chosen at the tap.
-                    LaunchedEffect(state?.phase) {
-                        when (state?.phase) {
-                            GamePhase.TURN_INTRO ->
-                                navController.navigate(TurnIntroRoute) {
-                                    popUpTo(TurnIntroRoute) { inclusive = true }
-                                }
-                            GamePhase.GAME_OVER ->
-                                navController.navigate(GameOverRoute) {
-                                    popUpTo(TurnIntroRoute) { inclusive = true }
-                                }
-                            else -> Unit
-                        }
-                    }
-
-                    PlaceholderScreen(
-                        title = stringResource(R.string.round_over),
-                        actions = buildList {
-                            state?.roundWords?.forEachIndexed { index, roundWord ->
-                                add(PlaceholderAction(roundWord.word) { onToggleWord(index) })
+                // continueAfterReview decides whether the match is over, so the destination follows
+                // the phase it lands on rather than being chosen at the tap.
+                LaunchedEffect(state?.phase) {
+                    when (state?.phase) {
+                        GamePhase.TURN_INTRO ->
+                            navController.navigate(TurnIntroRoute) {
+                                popUpTo(TurnIntroRoute) { inclusive = true }
                             }
-                            add(PlaceholderAction(stringResource(R.string.continue_), onContinue))
-                        },
-                    )
+                        GamePhase.GAME_OVER ->
+                            navController.navigate(GameOverRoute) {
+                                popUpTo(TurnIntroRoute) { inclusive = true }
+                            }
+                        else -> Unit
+                    }
                 }
 
-                composable<GameOverRoute> {
-                    val onRematch: () -> Unit = {
-                        gameViewModel.rematch()
-                        navController.navigate(TurnIntroRoute) { popUpTo(GameGraphRoute) }
-                    }
-                    val onHome: () -> Unit = {
-                        gameViewModel.abandon()
-                        navController.navigate(HomeRoute) { popUpTo(HomeRoute) { inclusive = true } }
-                    }
+                PlaceholderScreen(
+                    title = stringResource(R.string.round_over),
+                    actions = buildList {
+                        state?.roundWords?.forEachIndexed { index, roundWord ->
+                            add(PlaceholderAction(roundWord.word) { onToggleWord(index) })
+                        }
+                        add(PlaceholderAction(stringResource(R.string.continue_), onContinue))
+                    },
+                )
+            }
 
-                    PlaceholderScreen(
-                        title = stringResource(R.string.game_over),
-                        actions = listOf(
-                            PlaceholderAction(stringResource(R.string.rematch), onRematch),
-                            PlaceholderAction(stringResource(R.string.home), onHome),
-                        ),
-                    )
+            composable<GameOverRoute> {
+                val onRematch: () -> Unit = {
+                    gameViewModel.rematch()
+                    navController.navigate(TurnIntroRoute) { popUpTo(GameGraphRoute) }
                 }
+                val onHome: () -> Unit = {
+                    gameViewModel.abandon()
+                    navController.navigate(HomeRoute) { popUpTo(HomeRoute) { inclusive = true } }
+                }
+
+                PlaceholderScreen(
+                    title = stringResource(R.string.game_over),
+                    actions = listOf(
+                        PlaceholderAction(stringResource(R.string.rematch), onRematch),
+                        PlaceholderAction(stringResource(R.string.home), onHome),
+                    ),
+                )
             }
         }
     }
