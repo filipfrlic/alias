@@ -17,16 +17,25 @@ private val GAME_JSON = stringPreferencesKey("game_json")
 class GameStateRepository(private val dataStore: DataStore<Preferences>) {
     private val format = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-    /** null when none saved or the stored JSON is unparsable (corrupt data must never crash the app). */
+    /**
+     * null when none saved or the stored JSON is unparsable (corrupt data must never crash the
+     * app).
+     *
+     * A state whose word `pool` is empty counts as corrupt too: it parses, but there is nothing left
+     * to deal from, and `WordDeck.draw` — which rebuilds the deck from the pool once the deck runs
+     * out — would throw on the first word of the resumed round. No state this app writes ever has an
+     * empty pool, so dropping it only ever costs a game that was already unplayable.
+     */
     val saved: Flow<GameState?> = dataStore.data.map { prefs ->
         val raw = prefs[GAME_JSON] ?: return@map null
-        try {
+        val decoded = try {
             format.decodeFromString<GameState>(raw)
         } catch (e: SerializationException) {
             null
         } catch (e: IllegalArgumentException) {
             null
         }
+        decoded?.takeIf { it.pool.isNotEmpty() }
     }
 
     suspend fun save(state: GameState) {
