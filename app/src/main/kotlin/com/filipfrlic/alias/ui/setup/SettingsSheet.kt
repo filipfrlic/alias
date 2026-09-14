@@ -32,7 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,11 +111,14 @@ private fun SettingsSheetContent(
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    // Stepper's format is a plain lambda, so the string has to come from a Context rather than
-    // stringResource. Remembered so Stepper stays skippable across recompositions.
-    val secondsFormat: (Int) -> String = remember(context) {
-        { seconds -> context.getString(R.string.seconds_format, seconds) }
+    // Stepper's format is a plain lambda called with an arbitrary value, so the string has to be
+    // looked up imperatively rather than with stringResource. LocalResources, not
+    // LocalContext.current.resources: only the former re-reads on a Configuration change, so a
+    // locale switch actually reformats the duration. Remembered so Stepper stays skippable across
+    // recompositions.
+    val resources = LocalResources.current
+    val secondsFormat: (Int) -> String = remember(resources) {
+        { seconds -> resources.getString(R.string.seconds_format, seconds) }
     }
 
     Column(
