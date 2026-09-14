@@ -34,6 +34,7 @@ import com.filipfrlic.alias.di.AppViewModelProvider
 import com.filipfrlic.alias.domain.model.GamePhase
 import com.filipfrlic.alias.domain.model.TeamDraft
 import com.filipfrlic.alias.ui.game.GameViewModel
+import com.filipfrlic.alias.ui.game.over.GameOverScreen
 import com.filipfrlic.alias.ui.game.review.RoundReviewScreen
 import com.filipfrlic.alias.ui.game.turn.TurnIntroScreen
 import com.filipfrlic.alias.ui.home.HomeScreen
@@ -199,6 +200,8 @@ fun AliasNavHost(
             }
 
             composable<GameOverRoute> {
+                val state by gameViewModel.state.collectAsStateWithLifecycle()
+
                 val onRematch: () -> Unit = {
                     gameViewModel.rematch()
                     navController.navigate(TurnIntroRoute) { popUpTo(GameGraphRoute) }
@@ -208,13 +211,7 @@ fun AliasNavHost(
                     navController.navigate(HomeRoute) { popUpTo(HomeRoute) { inclusive = true } }
                 }
 
-                PlaceholderScreen(
-                    title = stringResource(R.string.game_over),
-                    actions = listOf(
-                        PlaceholderAction(stringResource(R.string.rematch), onRematch),
-                        PlaceholderAction(stringResource(R.string.home), onHome),
-                    ),
-                )
+                state?.let { GameOverScreen(it, onRematch, onHome) }
             }
         }
     }
