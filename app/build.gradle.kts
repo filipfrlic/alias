@@ -11,6 +11,16 @@ plugins {
 val releaseStoreFile: String? = providers.gradleProperty("ALIAS_STORE_FILE").orNull
 val hasReleaseKeystore = releaseStoreFile != null && file(releaseStoreFile).exists()
 
+// The fallback to the debug key below keeps a release build working locally, but it is silent, and
+// an AAB signed with the debug key is rejected by Play only after it has been uploaded. Say so at
+// configuration time instead of leaving it to be discovered in the Play Console.
+if (!hasReleaseKeystore) {
+    logger.warn(
+        "ALIAS_STORE_FILE not set or missing: release builds will be signed with the DEBUG key " +
+            "and cannot be uploaded to Play.",
+    )
+}
+
 android {
     namespace = "com.filipfrlic.alias"
     compileSdk = 37
