@@ -34,6 +34,7 @@ import com.filipfrlic.alias.di.AppViewModelProvider
 import com.filipfrlic.alias.domain.model.GamePhase
 import com.filipfrlic.alias.domain.model.TeamDraft
 import com.filipfrlic.alias.ui.game.GameViewModel
+import com.filipfrlic.alias.ui.game.review.RoundReviewScreen
 import com.filipfrlic.alias.ui.game.turn.TurnIntroScreen
 import com.filipfrlic.alias.ui.home.HomeScreen
 import com.filipfrlic.alias.ui.home.HomeViewModel
@@ -194,15 +195,7 @@ fun AliasNavHost(
                     }
                 }
 
-                PlaceholderScreen(
-                    title = stringResource(R.string.round_over),
-                    actions = buildList {
-                        state?.roundWords?.forEachIndexed { index, roundWord ->
-                            add(PlaceholderAction(roundWord.word) { onToggleWord(index) })
-                        }
-                        add(PlaceholderAction(stringResource(R.string.continue_), onContinue))
-                    },
-                )
+                state?.let { RoundReviewScreen(it, onToggleWord, onContinue) }
             }
 
             composable<GameOverRoute> {

@@ -25,6 +25,7 @@
     <string name="correct">Točno</string>
     <string name="round_over">Runda gotova</string>
     <string name="continue_">Nastavi</string>
+    <string name="review_empty">Nijedna riječ nije odigrana.</string>
     <string name="game_over">Igra je gotova!</string>
     <string name="winner">Pobjednik</string>
     <string name="rematch">Nova igra (isti timovi)</string>
