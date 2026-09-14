@@ -36,6 +36,7 @@ import com.filipfrlic.alias.domain.model.TeamDraft
 import com.filipfrlic.alias.ui.game.GameViewModel
 import com.filipfrlic.alias.ui.home.HomeViewModel
 import com.filipfrlic.alias.ui.setup.SetupViewModel
+import com.filipfrlic.alias.ui.setup.TeamSetupScreen
 import kotlinx.coroutines.launch
 
 private const val ENTER_MILLIS = 300
@@ -101,6 +102,7 @@ fun AliasNavHost(
             val setupViewModel: SetupViewModel = viewModel(factory = AppViewModelProvider.Factory)
             val teams by setupViewModel.teams.collectAsStateWithLifecycle()
             val canStart by setupViewModel.canStart.collectAsStateWithLifecycle()
+            val settings by setupViewModel.settings.collectAsStateWithLifecycle()
 
             val onStart: (List<TeamDraft>) -> Unit = { drafts ->
                 scope.launch {
@@ -110,13 +112,16 @@ fun AliasNavHost(
             }
             val onBack: () -> Unit = { navController.popBackStack() }
 
-            PlaceholderScreen(
-                title = stringResource(R.string.teams),
-                actions = buildList {
-                    if (canStart) add(PlaceholderAction(stringResource(R.string.start_game)) { onStart(teams) })
-                    add(PlaceholderAction(stringResource(R.string.add_team), setupViewModel::addTeam))
-                    add(PlaceholderAction(stringResource(R.string.cd_back), onBack))
-                },
+            TeamSetupScreen(
+                teams = teams,
+                canStart = canStart,
+                settings = settings,
+                onAddTeam = setupViewModel::addTeam,
+                onRemoveTeam = setupViewModel::removeTeam,
+                onUpdateTeam = setupViewModel::updateTeam,
+                onUpdateSettings = setupViewModel::updateSettings,
+                onBack = onBack,
+                onStart = onStart,
             )
         }
 
