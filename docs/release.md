@@ -164,9 +164,16 @@ Android vitals are unreadable.
    visible to anyone.
 3. Release notes in Croatian, under 500 characters. For 2.0.0, something like:
    > Potpuno nova verzija Aliasa: brža, ljepša i ugodnija za igru.
-4. Roll it out to the internal testers and **install it from Play on a real device**. Check
-   specifically: the launcher icon, the splash screen, that an in-progress game survives being
-   backgrounded, and that the Croatian text is not clipped anywhere.
+4. Roll it out to the internal testers and **install it from Play on a real device**. Walk this
+   checklist — every line is something no automated test on this project covers:
+   - the launcher icon and the splash screen;
+   - the Croatian text is not clipped anywhere;
+   - an in-progress game survives being backgrounded;
+   - **kill the process on the round review screen, relaunch, resume → the review screen comes
+     back with the words on it** (`adb shell am force-stop com.filipfrlic.alias`, reopen, tap
+     "Nastavi igru"). A saved review used to resume onto a dead turn intro;
+   - **press back during the "3, 2, 1" → nothing happens** (no exit, no abandon dialog, and the
+     round still starts on time afterwards).
 5. When it looks right, **Promote release → Production**. Start a **staged rollout** (20 % is a
    sensible first step) and watch Android vitals for a day before going to 100 %.
 
@@ -233,5 +240,5 @@ The resulting files:
 | `res/drawable/ic_launcher_foreground.xml` | 108 dp | adaptive icon foreground, and the Android 13+ themed icon — a `<monochrome>` layer is drawn from its alpha alone, and the foreground is already opaque paths on transparency |
 | `res/drawable/splash_logo.xml` | 288 dp | `windowSplashScreenAnimatedIcon` |
 
-`res/mipmap-*/ic_launcher*.webp` are the legacy raster icons and are only used on **API 24–25**,
+`res/mipmap-*/ic_launcher*.png` are the legacy raster icons and are only used on **API 24–25**,
 which predate adaptive icons. Leave them alone unless the brand changes.
