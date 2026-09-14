@@ -5,12 +5,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -47,8 +49,16 @@ fun AliasTheme(content: @Composable () -> Unit) {
         colorScheme = AliasDarkColorScheme,
         typography = AliasTypography,
         shapes = AliasShapes,
-        content = content,
-    )
+    ) {
+        // Without a Surface nothing provides LocalContentColor, so unstyled text would render in
+        // Material's default black on the near-black background. This also paints that background.
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+        ) {
+            content()
+        }
+    }
 }
 
 @Preview(showBackground = true)
