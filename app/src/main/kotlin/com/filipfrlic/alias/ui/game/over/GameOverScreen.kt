@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -139,6 +141,8 @@ fun GameOverScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     color = AliasColors.OnBackground,
                     textAlign = TextAlign.Center,
+                    // Lets TalkBack jump straight to the screen title with heading navigation.
+                    modifier = Modifier.semantics { heading() },
                 )
                 if (winner != null) {
                     Spacer(modifier = Modifier.height(16.dp))

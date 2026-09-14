@@ -45,6 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,6 +120,8 @@ fun RoundReviewScreen(
             style = MaterialTheme.typography.headlineMedium,
             color = AliasColors.OnBackground,
             textAlign = TextAlign.Center,
+            // Lets TalkBack jump straight to the screen title with heading navigation.
+            modifier = Modifier.semantics { heading() },
         )
 
         Spacer(Modifier.height(20.dp))
