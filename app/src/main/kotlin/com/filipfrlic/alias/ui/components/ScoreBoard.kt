@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -78,6 +79,9 @@ private fun ScoreBoardRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // One TalkBack stop per team, read as "name, score": the avatar clears its own
+            // semantics and the progress bar carries none, so merging leaves exactly those two.
+            .semantics(mergeDescendants = true) {}
             .background(
                 color = if (highlighted) AliasColors.SurfaceHigh else Color.Transparent,
                 shape = RowShape,

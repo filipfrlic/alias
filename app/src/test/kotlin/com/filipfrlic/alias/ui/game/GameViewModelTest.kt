@@ -389,16 +389,32 @@ class GameViewModelTest {
         assertEquals(before, viewModel.state.value)
     }
 
+    /**
+     * The round must be left alone while it is still being played: only the review screen may
+     * correct a verdict. The word is marked first so `roundWords[0]` actually exists — otherwise the
+     * index check rejects the call and the phase guard this test is about is never reached.
+     */
     @Test fun `toggleReviewWord is ignored outside REVIEW`() = runTest {
+        settingsRepo.update { it.copy(roundSeconds = 10) }
         val viewModel = viewModel()
         viewModel.newGame(drafts)
         advanceUntilIdle()
-        val before = viewModel.state.value
+        viewModel.beginTurn()
+        advanceTimeBy(PRE_TOTAL + 1)
+        viewModel.markWord(correct = true)
+        // Not advanceUntilIdle: draining the countdown would end the round and put the game in
+        // REVIEW, where the toggle is supposed to work.
+        runCurrent()
+        val before = viewModel.state.value!!
+        assertEquals(GamePhase.PLAYING, before.phase)
+        assertTrue(before.roundWords.first().correct)
 
         viewModel.toggleReviewWord(0)
-        advanceUntilIdle()
+        runCurrent()
 
-        assertEquals(before, viewModel.state.value)
+        val after = viewModel.state.value!!
+        assertTrue(after.roundWords.first().correct)
+        assertEquals(before, after)
     }
 
     @Test fun `abandon clears the saved game and the state`() = runTest {
