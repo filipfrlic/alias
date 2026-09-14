@@ -48,4 +48,8 @@
     <string name="cd_settings">Postavke</string>
     <string name="cd_remove_team">Ukloni tim</string>
     <string name="cd_abandon">Odustani</string>
+    <string name="cd_decrease_points">Smanji bodove za pobjedu</string>
+    <string name="cd_increase_points">Povećaj bodove za pobjedu</string>
+    <string name="cd_decrease_seconds">Skrati trajanje runde</string>
+    <string name="cd_increase_seconds">Produlji trajanje runde</string>
 </resources>
