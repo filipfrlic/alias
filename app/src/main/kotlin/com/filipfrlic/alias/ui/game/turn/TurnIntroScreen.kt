@@ -28,12 +28,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +52,7 @@ import com.filipfrlic.alias.domain.model.GamePhase
 import com.filipfrlic.alias.domain.model.GameSettings
 import com.filipfrlic.alias.domain.model.GameState
 import com.filipfrlic.alias.domain.model.Team
+import com.filipfrlic.alias.ui.components.AbandonGameDialog
 import com.filipfrlic.alias.ui.components.ScoreBoard
 import com.filipfrlic.alias.ui.components.TeamAvatar
 import com.filipfrlic.alias.ui.components.GlowButton
@@ -172,7 +171,7 @@ fun TurnIntroScreen(
         }
 
         if (showAbandonDialog) {
-            AbandonDialog(
+            AbandonGameDialog(
                 onConfirm = {
                     showAbandonDialog = false
                     onAbandon()
@@ -308,26 +307,6 @@ private fun PreCountdownScrim(number: Int) {
             }
         }
     }
-}
-
-@Composable
-private fun AbandonDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = AliasColors.Surface,
-        title = { Text(stringResource(R.string.abandon_title)) },
-        text = { Text(stringResource(R.string.abandon_message)) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.abandon_confirm), color = AliasColors.Skip)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.abandon_cancel))
-            }
-        },
-    )
 }
 
 private fun previewState(phase: GamePhase = GamePhase.TURN_INTRO): GameState = GameState(

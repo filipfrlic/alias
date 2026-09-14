@@ -28,11 +28,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,6 +66,7 @@ import com.filipfrlic.alias.domain.model.GameSettings
 import com.filipfrlic.alias.domain.model.GameState
 import com.filipfrlic.alias.domain.model.RoundWord
 import com.filipfrlic.alias.domain.model.Team
+import com.filipfrlic.alias.ui.components.AbandonGameDialog
 import com.filipfrlic.alias.ui.components.CountdownRing
 import com.filipfrlic.alias.ui.components.GlowButton
 import com.filipfrlic.alias.ui.components.GlowVariant
@@ -299,8 +298,9 @@ fun PlayScreen(
         }
     }
 
+    // Back press mid-round: leaving throws the whole game away, so it is always confirmed.
     if (abandonVisible) {
-        AbandonDialog(
+        AbandonGameDialog(
             onConfirm = {
                 abandonVisible = false
                 onAbandon()
@@ -415,39 +415,6 @@ private fun scoreTransform(increasing: Boolean): ContentTransform {
             initialContentExit = slideOutVertically(slide) { height -> height } + fadeOut(fade),
         )
     }
-}
-
-/** Back press mid-round: leaving throws the whole game away, so it is always confirmed. */
-@Composable
-private fun AbandonDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = AliasColors.Surface,
-        title = {
-            Text(
-                text = stringResource(R.string.abandon_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = AliasColors.OnBackground,
-            )
-        },
-        text = {
-            Text(
-                text = stringResource(R.string.abandon_message),
-                style = MaterialTheme.typography.bodyMedium,
-                color = AliasColors.Muted,
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(text = stringResource(R.string.abandon_confirm), color = AliasColors.Skip)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.abandon_cancel), color = AliasColors.OnBackground)
-            }
-        },
-    )
 }
 
 /**
