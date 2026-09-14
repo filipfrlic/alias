@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -169,7 +170,9 @@ fun PlayScreen(
 
     val team = state.currentTeam
     val teamColor = TeamColors[team.colorIndex.mod(TeamColors.size)]
-    val secondsDescription = stringResource(R.string.seconds_left, secondsLeft)
+    // Croatian inflects the noun by count (1 sekunda, 3 sekunde, 5 sekundi), and this string is
+    // read out on every tick, so a fixed form is wrong most of the time.
+    val secondsDescription = pluralStringResource(R.plurals.seconds_left, secondsLeft, secondsLeft)
 
     Box(
         modifier = Modifier
