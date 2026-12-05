@@ -19,6 +19,8 @@ private val ROUND_SECONDS = intPreferencesKey("round_seconds")
 private val SKIP_PENALTY = booleanPreferencesKey("skip_penalty")
 private val SOUND_ON = booleanPreferencesKey("sound_on")
 private val WORD_LANGUAGE = stringPreferencesKey("word_language")
+private val CUSTOM_WORDS = stringPreferencesKey("custom_words")
+private val CUSTOM_WORDS_ONLY = booleanPreferencesKey("custom_words_only")
 
 private val defaults = GameSettings()
 
@@ -30,6 +32,9 @@ private fun Preferences.toGameSettings(defaultLanguage: WordLanguage): GameSetti
     wordLanguage = this[WORD_LANGUAGE]
         ?.let { stored -> WordLanguage.entries.firstOrNull { it.name == stored } }
         ?: defaultLanguage,
+    // Newline-separated; parseCustomWords already guarantees no entry contains a newline.
+    customWords = this[CUSTOM_WORDS]?.split('\n')?.filter { it.isNotBlank() } ?: defaults.customWords,
+    customWordsOnly = this[CUSTOM_WORDS_ONLY] ?: defaults.customWordsOnly,
 )
 
 /**
@@ -59,6 +64,8 @@ class SettingsRepository(
             prefs[SKIP_PENALTY] = updated.skipPenalty
             prefs[SOUND_ON] = updated.soundOn
             prefs[WORD_LANGUAGE] = updated.wordLanguage.name
+            prefs[CUSTOM_WORDS] = updated.customWords.joinToString("\n")
+            prefs[CUSTOM_WORDS_ONLY] = updated.customWordsOnly
         }
     }
 }

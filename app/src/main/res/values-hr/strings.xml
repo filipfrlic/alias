@@ -13,6 +13,16 @@
     <string name="skip_penalty">Kazna za preskakanje</string>
     <string name="sound">Zvučni signali</string>
     <string name="word_language">Jezik riječi</string>
+    <string name="custom_words">Vlastite riječi</string>
+    <string name="custom_words_hint">Upišite svoje riječi ili pojmove, jedan po retku: imena, fore iz društva, gradivo za sat. Miješaju se s ugrađenim riječima.</string>
+    <string name="custom_words_placeholder">teta Marija\nljetovanje na Visu\nfotosinteza</string>
+    <string name="custom_words_only">Igraj samo s vlastitim riječima</string>
+    <string name="custom_words_only_needs">Samo vlastite riječi (barem %1$d)</string>
+    <plurals name="custom_words_count">
+        <item quantity="one">%1$d riječ</item>
+        <item quantity="few">%1$d riječi</item>
+        <item quantity="other">%1$d riječi</item>
+    </plurals>
     <string name="save">Spremi</string>
     <string name="explains">Objašnjava</string>
     <string name="guesses">Pogađa</string>

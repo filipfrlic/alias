@@ -7,6 +7,7 @@ import com.filipfrlic.alias.data.settings.SettingsRepository
 import com.filipfrlic.alias.data.usage.UsageRepository
 import com.filipfrlic.alias.data.words.WordRepository
 import com.filipfrlic.alias.domain.engine.GameEngine
+import com.filipfrlic.alias.domain.engine.buildWordPool
 import com.filipfrlic.alias.domain.engine.countdownFlow
 import com.filipfrlic.alias.domain.model.GamePhase
 import com.filipfrlic.alias.domain.model.GameState
@@ -110,7 +111,8 @@ class GameViewModel(
         cancelTurn()
         val settings = settingsRepo.settings.first()
         // Parsing the full word list is CPU work, so keep it off the main thread.
-        val words = withContext(defaultDispatcher) { wordRepo.allTexts(settings.wordLanguage) }
+        val builtIn = withContext(defaultDispatcher) { wordRepo.allTexts(settings.wordLanguage) }
+        val words = buildWordPool(builtIn, settings.customWords, settings.customWordsOnly)
         val started = GameEngine.startGame(drafts, settings, words, random)
         _secondsLeft.value = settings.roundSeconds
         _state.value = started

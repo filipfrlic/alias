@@ -99,4 +99,14 @@ class SettingsRepositoryTest {
 
         assertEquals(WordLanguage.HR, repository.settings.first().wordLanguage)
     }
+
+    @Test fun `own words survive a round-trip in order`() = runTest {
+        val repository = SettingsRepository(newDataStore())
+
+        repository.update { it.copy(customWords = listOf("teta Marija", "Jarun"), customWordsOnly = true) }
+
+        val settings = repository.settings.first()
+        assertEquals(listOf("teta Marija", "Jarun"), settings.customWords)
+        assertEquals(true, settings.customWordsOnly)
+    }
 }

@@ -17,6 +17,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -113,6 +118,7 @@ private fun SettingsSheetContent(
     // LocalContext.current.resources: only the former re-reads on a Configuration change, so a
     // locale switch actually reformats the duration. Remembered so Stepper stays skippable across
     // recompositions.
+    var customWordsOpen by rememberSaveable { mutableStateOf(false) }
     val resources = LocalResources.current
     val secondsFormat: (Int) -> String = remember(resources) {
         { seconds -> resources.getString(R.string.seconds_format, seconds) }
@@ -175,7 +181,50 @@ private fun SettingsSheetContent(
             onCheckedChange = { on -> onUpdateSettings { it.copy(soundOn = on) } },
         )
 
+        CustomWordsRow(count = settings.customWords.size, onClick = { customWordsOpen = true })
+
         GlowButton(text = stringResource(R.string.save), onClick = onSave)
+    }
+
+    if (customWordsOpen) {
+        CustomWordsDialog(
+            words = settings.customWords,
+            customOnly = settings.customWordsOnly,
+            onSave = { words, only ->
+                onUpdateSettings { it.copy(customWords = words, customWordsOnly = only) }
+                customWordsOpen = false
+            },
+            onDismiss = { customWordsOpen = false },
+        )
+    }
+}
+
+/** "Vlastite riječi · 12 ›" — opens the editor. */
+@Composable
+private fun CustomWordsRow(count: Int, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RowShape)
+            .clickable(onClick = onClick, role = Role.Button)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.custom_words),
+            style = MaterialTheme.typography.bodyLarge,
+            color = AliasColors.OnBackground,
+            modifier = Modifier.weight(1f),
+        )
+        if (count > 0) {
+            Text(text = "$count", style = MaterialTheme.typography.bodyLarge, color = AliasColors.Muted)
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = AliasColors.Muted,
+        )
     }
 }
 
@@ -221,18 +270,19 @@ private fun LanguagePicker(
 }
 
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     label: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Row(
         // The whole row is the switch: the label is part of the target, not just the thumb.
         modifier = modifier
             .fillMaxWidth()
             .clip(RowShape)
-            .toggleable(value = checked, onValueChange = onCheckedChange, role = Role.Switch)
+            .toggleable(value = checked, onValueChange = onCheckedChange, enabled = enabled, role = Role.Switch)
             // The switch itself is only 32dp tall; the padding brings the row to 48dp.
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -246,6 +296,7 @@ private fun SwitchRow(
         )
         Switch(
             checked = checked,
+            enabled = enabled,
             // The toggleable row owns the click and the semantics; the switch is the indicator.
             onCheckedChange = null,
             colors = SwitchDefaults.colors(

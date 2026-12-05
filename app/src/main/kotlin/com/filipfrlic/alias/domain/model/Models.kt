@@ -10,6 +10,10 @@ import kotlinx.serialization.Serializable
     val soundOn: Boolean = true,
     /** Where the words come from; see [WordLanguage]. A running game keeps its pool regardless. */
     val wordLanguage: WordLanguage = WordLanguage.HR,
+    /** The players' own words (inside jokes, class vocabulary), mixed into the pool. */
+    val customWords: List<String> = emptyList(),
+    /** Play with [customWords] alone, once there are enough of them. */
+    val customWordsOnly: Boolean = false,
 )
 
 /** Word as loaded from resources. */
