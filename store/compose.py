@@ -1,6 +1,6 @@
 # Rebuilds store/screenshots, store/feature-graphic.png and store/icon-512.png from store/raw.
 # Run from the repo root: python3 store/compose.py  (needs Pillow and rsvg-convert)
-import re, subprocess, os
+import re, subprocess, os, tempfile
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 FONT = 'app/src/main/res/font/fredoka.ttf'
@@ -105,8 +105,11 @@ im.convert('RGB').save('store/feature-graphic.png', optimize=True); print('wrote
 xml = open('app/src/main/res/drawable/ic_launcher_foreground.xml').read()
 path = re.search(r'pathData="([^"]+)"', xml).group(1)
 svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="512" height="512"><rect width="108" height="108" fill="#6A21D1"/><path d="{path}" fill="#FFFFFF"/></svg>'
-open('/tmp/alias-icon.svg', 'w').write(svg)
+_tmp = tempfile.mkdtemp(prefix='alias-icon-')
+svg_path, png_path = os.path.join(_tmp, 'icon.svg'), os.path.join(_tmp, 'icon-full.png')
+with open(svg_path, 'w') as f:
+    f.write(svg)
 # Play's icon is shown at the 72/108 "safe" crop of the adaptive canvas; crop to the inner 72dp so the wordmark sits like it does on a launcher
-subprocess.run(['rsvg-convert', '-w', '768', '-h', '768', '/tmp/alias-icon.svg', '-o', '/tmp/alias-icon-full.png'], check=True)
-ic = Image.open('/tmp/alias-icon-full.png').crop((128, 128, 640, 640))
+subprocess.run(['rsvg-convert', '-w', '768', '-h', '768', svg_path, '-o', png_path], check=True)
+ic = Image.open(png_path).crop((128, 128, 640, 640))
 ic.save('store/icon-512.png', optimize=True); print('wrote icon-512.png', ic.size)
