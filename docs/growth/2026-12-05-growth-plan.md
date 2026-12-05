@@ -126,9 +126,7 @@ Targets: 2.1 → first 10 ratings by mid-January; Phase 2 → ≥5× weekly inst
       emulator in debug and minified release builds (2026-12-05)
 - [x] 2.1.0 (versionCode 101) on the **internal** track via `scripts/release.sh` — first real run
       of the upload pipeline
-- [ ] **Owner:** promote 101 to production —
-      `uv run scripts/play_upload.py promote --from internal --to production`
-      (Claude's auto mode blocks production publishes)
+- [x] 2.1.0 (101) promoted to production at 100 % by the owner (2026-12-05); pending Play review
 - [ ] **Owner:** Phase 1 item 7 (LiveOps card, screenshot experiment); listing copy in
       `store/listing.md` now says "više od 2200 riječi" — paste the updated full description
 - [ ] Phase 2 starts with the game-language architecture, then Serbian + Slovenian lists
