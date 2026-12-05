@@ -122,5 +122,13 @@ Targets: 2.1 → first 10 ratings by mid-January; Phase 2 → ≥5× weekly inst
 ## Status
 
 - [x] Branch pushed, PR #1 opened to `main`, stale agent worktrees removed (2026-12-05)
-- [ ] Phase 1 items 1–6 (in progress, this session)
-- [ ] Phase 1 item 7 (owner, Play Console)
+- [x] Phase 1 items 1–5 built, tested (76 unit + instrumented game flow) and verified on the
+      emulator in debug and minified release builds (2026-12-05)
+- [x] 2.1.0 (versionCode 101) on the **internal** track via `scripts/release.sh` — first real run
+      of the upload pipeline
+- [ ] **Owner:** promote 101 to production —
+      `uv run scripts/play_upload.py promote --from internal --to production`
+      (Claude's auto mode blocks production publishes)
+- [ ] **Owner:** Phase 1 item 7 (LiveOps card, screenshot experiment); listing copy in
+      `store/listing.md` now says "više od 2200 riječi" — paste the updated full description
+- [ ] Phase 2 starts with the game-language architecture, then Serbian + Slovenian lists
