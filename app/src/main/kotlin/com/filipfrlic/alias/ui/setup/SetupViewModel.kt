@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.filipfrlic.alias.data.settings.SettingsRepository
 import com.filipfrlic.alias.domain.model.GameSettings
+import com.filipfrlic.alias.domain.model.WordLanguage
 import com.filipfrlic.alias.domain.model.TeamDraft
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,7 +24,11 @@ private const val MIN_TEAMS = 2
  * only: they become a real game the moment the user starts one. Settings, in contrast, are written
  * straight through to [SettingsRepository] so they survive between games.
  */
-class SetupViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
+class SetupViewModel(
+    private val settingsRepo: SettingsRepository,
+    /** Word languages the app ships, for the settings sheet's picker. */
+    val languages: List<WordLanguage> = listOf(WordLanguage.HR),
+) : ViewModel() {
 
     private val _teams = MutableStateFlow(List(MIN_TEAMS) { blankDraft() })
     val teams: StateFlow<List<TeamDraft>> = _teams.asStateFlow()

@@ -1,5 +1,9 @@
 package com.filipfrlic.alias
 
+import android.app.LocaleManager
+import android.os.Build
+import android.os.LocaleList
+import androidx.annotation.RequiresApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.filter
@@ -19,6 +23,7 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -28,9 +33,10 @@ import org.junit.runner.RunWith
  * End-to-end walk through one full turn: home -> team setup -> settings -> the 3-2-1 lead-in ->
  * three correct words -> the round review -> the next team's intro.
  *
- * Everything is addressed through the Croatian copy in `res/values/strings.xml`, deliberately
+ * Everything is addressed through the Croatian copy in `res/values-hr/strings.xml`, deliberately
  * written out rather than read back from `R.string`: the point is to pin the words a player
- * actually sees, which a `getString` lookup would happily follow if someone changed them.
+ * actually sees, which a `getString` lookup would happily follow if someone changed them. The app's
+ * own locale is set to Croatian for the run (per-app language, API 33+), whatever the device's.
  *
  * Animations are left on. The screens are full of entrance transitions, a rotating button ring and
  * a real one-second-per-tick round clock, so every step waits for a *state* to appear via
@@ -76,6 +82,8 @@ class GameFlowTest {
 
     @Before
     fun launchWithCleanState() {
+        assumeTrue("per-app locales need API 33", Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+        localeManager().applicationLocales = LocaleList.forLanguageTags("hr")
         clearPersistedState()
         scenario = ActivityScenario.launch(MainActivity::class.java)
     }
@@ -83,7 +91,14 @@ class GameFlowTest {
     @After
     fun closeActivity() {
         if (this::scenario.isInitialized) scenario.close()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            localeManager().applicationLocales = LocaleList.getEmptyLocaleList()
+        }
     }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun localeManager(): LocaleManager =
+        InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(LocaleManager::class.java)
 
     @Test
     fun playsOneTurnAndHandsOverToTheNextTeam() {

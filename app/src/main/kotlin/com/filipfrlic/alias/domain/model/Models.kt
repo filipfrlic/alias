@@ -8,6 +8,8 @@ import kotlinx.serialization.Serializable
     val skipPenalty: Boolean = false,
     /** Ticks through the last seconds and a buzzer at time-up, so the whole table hears the clock. */
     val soundOn: Boolean = true,
+    /** Where the words come from; see [WordLanguage]. A running game keeps its pool regardless. */
+    val wordLanguage: WordLanguage = WordLanguage.HR,
 )
 
 /** Word as loaded from resources. */

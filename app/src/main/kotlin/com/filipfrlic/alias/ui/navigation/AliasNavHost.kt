@@ -146,6 +146,7 @@ fun AliasNavHost(
                 teams = teams,
                 canStart = canStart,
                 settings = settings,
+                languages = setupViewModel.languages,
                 onAddTeam = setupViewModel::addTeam,
                 onRemoveTeam = setupViewModel::removeTeam,
                 onUpdateTeam = setupViewModel::updateTeam,

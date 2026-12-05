@@ -34,7 +34,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     androidResources {
-        localeFilters += listOf("hr")
+        // Keep in step with res/xml/locales_config.xml (per-app language on Android 13+).
+        localeFilters += listOf("en", "hr", "sr", "sl")
     }
 
     signingConfigs {

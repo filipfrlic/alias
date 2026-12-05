@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.filipfrlic.alias.domain.model.GameSettings
+import com.filipfrlic.alias.domain.model.WordLanguage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -69,5 +70,33 @@ class SettingsRepositoryTest {
         val repository = SettingsRepository(dataStore)
 
         assertEquals(GameSettings(), repository.settings.first())
+    }
+
+    @Test fun `the word language defaults to the device guess until one is chosen`() = runTest {
+        val repository = SettingsRepository(newDataStore(), defaultLanguage = WordLanguage.SL)
+
+        assertEquals(WordLanguage.SL, repository.settings.first().wordLanguage)
+
+        repository.update { it.copy(wordLanguage = WordLanguage.EN) }
+        assertEquals(WordLanguage.EN, repository.settings.first().wordLanguage)
+    }
+
+    @Test fun `sound and word language survive a round-trip`() = runTest {
+        val repository = SettingsRepository(newDataStore())
+
+        repository.update { it.copy(soundOn = false, wordLanguage = WordLanguage.SR) }
+
+        val settings = repository.settings.first()
+        assertEquals(false, settings.soundOn)
+        assertEquals(WordLanguage.SR, settings.wordLanguage)
+    }
+
+    @Test fun `an unknown stored language falls back to the default`() = runTest {
+        val dataStore = newDataStore()
+        dataStore.edit { prefs -> prefs[stringPreferencesKey("word_language")] = "XX" }
+
+        val repository = SettingsRepository(dataStore, defaultLanguage = WordLanguage.HR)
+
+        assertEquals(WordLanguage.HR, repository.settings.first().wordLanguage)
     }
 }

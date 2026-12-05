@@ -58,6 +58,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.filipfrlic.alias.R
 import com.filipfrlic.alias.domain.model.GameSettings
+import com.filipfrlic.alias.domain.model.WordLanguage
 import com.filipfrlic.alias.domain.model.TeamDraft
 import com.filipfrlic.alias.ui.components.GlowButton
 import com.filipfrlic.alias.ui.components.GlowVariant
@@ -100,6 +101,7 @@ fun TeamSetupScreen(
     teams: List<TeamDraft>,
     canStart: Boolean,
     settings: GameSettings,
+    languages: List<WordLanguage>,
     onAddTeam: () -> Unit,
     onRemoveTeam: (String) -> Unit,
     onUpdateTeam: (id: String, name: String?, player1: String?, player2: String?) -> Unit,
@@ -185,6 +187,7 @@ fun TeamSetupScreen(
     if (settingsOpen) {
         SettingsSheet(
             settings = settings,
+            languages = languages,
             onUpdateSettings = onUpdateSettings,
             onDismiss = { settingsOpen = false },
         )
@@ -407,6 +410,7 @@ private fun TeamSetupScreenPreview() {
             ),
             canStart = true,
             settings = GameSettings(),
+            languages = WordLanguage.entries,
             onAddTeam = {},
             onRemoveTeam = {},
             onUpdateTeam = { _, _, _, _ -> },
@@ -425,6 +429,7 @@ private fun TeamSetupScreenMinimumPreview() {
             teams = listOf(TeamDraft(id = "a"), TeamDraft(id = "b")),
             canStart = true,
             settings = GameSettings(),
+            languages = WordLanguage.entries,
             onAddTeam = {},
             onRemoveTeam = {},
             onUpdateTeam = { _, _, _, _ -> },

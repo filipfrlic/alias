@@ -110,7 +110,7 @@ class GameViewModel(
         cancelTurn()
         val settings = settingsRepo.settings.first()
         // Parsing the full word list is CPU work, so keep it off the main thread.
-        val words = withContext(defaultDispatcher) { wordRepo.allTexts() }
+        val words = withContext(defaultDispatcher) { wordRepo.allTexts(settings.wordLanguage) }
         val started = GameEngine.startGame(drafts, settings, words, random)
         _secondsLeft.value = settings.roundSeconds
         _state.value = started

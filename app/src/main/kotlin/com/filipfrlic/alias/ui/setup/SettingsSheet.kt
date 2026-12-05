@@ -13,6 +13,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -33,6 +37,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.filipfrlic.alias.R
 import com.filipfrlic.alias.domain.model.GameSettings
+import com.filipfrlic.alias.domain.model.WordLanguage
 import com.filipfrlic.alias.ui.components.GlowButton
 import com.filipfrlic.alias.ui.components.Stepper
 import com.filipfrlic.alias.ui.theme.AliasColors
@@ -62,6 +67,7 @@ private const val SecondsStep = 10
 @Composable
 fun SettingsSheet(
     settings: GameSettings,
+    languages: List<WordLanguage>,
     onUpdateSettings: ((GameSettings) -> GameSettings) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -80,6 +86,7 @@ fun SettingsSheet(
     ) {
         SettingsSheetContent(
             settings = settings,
+            languages = languages,
             onUpdateSettings = onUpdateSettings,
             onSave = {
                 // hide() animates; the sheet is only really gone once the animation finished, so
@@ -96,6 +103,7 @@ fun SettingsSheet(
 @Composable
 private fun SettingsSheetContent(
     settings: GameSettings,
+    languages: List<WordLanguage>,
     onUpdateSettings: ((GameSettings) -> GameSettings) -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
@@ -124,6 +132,15 @@ private fun SettingsSheetContent(
             style = MaterialTheme.typography.headlineMedium,
             color = AliasColors.OnBackground,
         )
+
+        // One language means nothing to choose; the section only appears once there is a choice.
+        if (languages.size > 1) {
+            LanguagePicker(
+                languages = languages,
+                selected = settings.wordLanguage,
+                onSelect = { language -> onUpdateSettings { it.copy(wordLanguage = language) } },
+            )
+        }
 
         Stepper(
             value = settings.pointsToWin,
@@ -159,6 +176,47 @@ private fun SettingsSheetContent(
         )
 
         GlowButton(text = stringResource(R.string.save), onClick = onSave)
+    }
+}
+
+/** "Jezik riječi": one chip per language, each labelled in its own language. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LanguagePicker(
+    languages: List<WordLanguage>,
+    selected: WordLanguage,
+    onSelect: (WordLanguage) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.word_language),
+            style = MaterialTheme.typography.bodyLarge,
+            color = AliasColors.OnBackground,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            languages.forEach { language ->
+                FilterChip(
+                    selected = language == selected,
+                    onClick = { onSelect(language) },
+                    label = { Text(language.autonym, style = MaterialTheme.typography.labelLarge) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = AliasColors.SurfaceHigh,
+                        labelColor = AliasColors.Muted,
+                        selectedContainerColor = AliasColors.Primary,
+                        selectedLabelColor = AliasColors.OnBackground,
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = language == selected,
+                        borderColor = AliasColors.Muted.copy(alpha = OutlineAlpha),
+                        selectedBorderColor = AliasColors.Primary,
+                    ),
+                )
+            }
+        }
     }
 }
 
@@ -210,6 +268,7 @@ private fun SettingsSheetContentPreview() {
         Column(modifier = Modifier.background(AliasColors.Surface)) {
             SettingsSheetContent(
                 settings = settings,
+                languages = WordLanguage.entries,
                 onUpdateSettings = { transform -> settings = transform(settings) },
                 onSave = {},
             )

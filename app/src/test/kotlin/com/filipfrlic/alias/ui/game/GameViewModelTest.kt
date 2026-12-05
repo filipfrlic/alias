@@ -13,6 +13,7 @@ import com.filipfrlic.alias.domain.model.GamePhase
 import com.filipfrlic.alias.domain.model.GameSettings
 import com.filipfrlic.alias.domain.model.RoundWord
 import com.filipfrlic.alias.domain.model.TeamDraft
+import com.filipfrlic.alias.domain.model.WordLanguage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -52,6 +53,10 @@ class GameViewModelTest {
         """{"w":"rijec$it","c":"test"}"""
     }
 
+    private val englishJson = (1..30).joinToString(prefix = "[", postfix = "]") {
+        """{"w":"word$it","c":"test"}"""
+    }
+
     private class FakeWordSource(private val json: String) : WordSource {
         override fun readAll(): List<String> = listOf(json)
     }
@@ -73,7 +78,12 @@ class GameViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(mainDispatcher)
-        wordRepo = WordRepository(FakeWordSource(wordsJson))
+        wordRepo = WordRepository(
+            mapOf(
+                WordLanguage.HR to FakeWordSource(wordsJson),
+                WordLanguage.EN to FakeWordSource(englishJson),
+            ),
+        )
         settingsRepo = SettingsRepository(newDataStore("settings"))
         gameRepo = GameStateRepository(newDataStore("game"))
         usageRepo = UsageRepository(newDataStore("usage"))
@@ -124,6 +134,18 @@ class GameViewModelTest {
 
         assertEquals(2, viewModel.state.value?.settings?.roundSeconds)
         assertEquals(5, viewModel.state.value?.settings?.pointsToWin)
+    }
+
+    @Test fun `newGame draws from the chosen word language`() = runTest {
+        settingsRepo.update { it.copy(wordLanguage = WordLanguage.EN) }
+        val viewModel = viewModel()
+
+        viewModel.newGame(drafts)
+        advanceUntilIdle()
+
+        val pool = viewModel.state.value!!.pool
+        assertEquals(30, pool.size)
+        assertTrue(pool.all { it.startsWith("word") })
     }
 
     @Test fun `beginTurn counts 3 2 1 down before the round starts`() = runTest {

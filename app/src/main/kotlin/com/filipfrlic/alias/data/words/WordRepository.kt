@@ -2,6 +2,7 @@ package com.filipfrlic.alias.data.words
 
 import android.content.Context
 import com.filipfrlic.alias.domain.model.Word
+import com.filipfrlic.alias.domain.model.WordLanguage
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -20,23 +21,35 @@ class RawResourceWordSource(
     }
 }
 
-class WordRepository(private val source: WordSource) {
+/**
+ * Every word list the app ships, per [WordLanguage]. Each language is parsed on first use and then
+ * cached; a game in one language never pays for parsing the others.
+ */
+class WordRepository(private val sources: Map<WordLanguage, WordSource>) {
     private val mutex = Mutex()
 
     @Volatile
-    private var cache: List<Word>? = null
+    private var cache: Map<WordLanguage, List<Word>> = emptyMap()
 
-    /** Loads and caches all words (distinct by text, case-insensitive; first occurrence wins). */
-    suspend fun all(): List<Word> {
-        cache?.let { return it }
+    /** The languages that have a word list, in [WordLanguage] order. */
+    val languages: List<WordLanguage> get() = WordLanguage.entries.filter { it in sources }
+
+    /**
+     * Loads and caches [language]'s words (distinct by text, case-insensitive; first occurrence
+     * wins). A language without a list falls back to the first available one rather than starting
+     * a game with no words.
+     */
+    suspend fun all(language: WordLanguage): List<Word> {
+        val resolved = if (language in sources) language else languages.first()
+        cache[resolved]?.let { return it }
         return mutex.withLock {
-            cache ?: source.readAll()
+            cache[resolved] ?: sources.getValue(resolved).readAll()
                 .flatMap { WordParser.parse(it) }
                 .distinctBy { it.text.lowercase() }
-                .also { cache = it }
+                .also { cache = cache + (resolved to it) }
         }
     }
 
-    /** Every word text, in load order. The game shuffles them itself. */
-    suspend fun allTexts(): List<String> = all().map { it.text }
+    /** Every word text of [language], in load order. The game shuffles them itself. */
+    suspend fun allTexts(language: WordLanguage): List<String> = all(language).map { it.text }
 }
