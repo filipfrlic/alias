@@ -1,0 +1,9 @@
+Alias 2.0 – potpuno nova igra u istom džepu.
+
+• Novi izgled: tamna tema, animacije i maskote timova
+• Pregled runde: ispravi bodove prije nego se zbroje
+• Automatsko spremanje: nastavi igru točno gdje si stao
+• Podesiva kazna za preskakanje
+• Napisana iznova kao nativna Android aplikacija
+
+Napomena: igra iz starije verzije se ne prenosi – započnite novu.
