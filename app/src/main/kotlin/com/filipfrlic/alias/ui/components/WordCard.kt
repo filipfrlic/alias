@@ -52,7 +52,8 @@ private const val MaxWordLines = 2
  *
  * [offsetX] is the live horizontal drag in px, owned by the caller (typically an `Animatable`); the
  * card translates, tilts and tints itself from it. The word shrinks from [MaxFontSizeSp] in
- * [FontStepSp] steps until it fits on [MaxWordLines] lines, never below [MinFontSizeSp].
+ * [FontStepSp] steps until it fits on [MaxWordLines] lines without a line break inside a word
+ * ("organizirat / i"), never below [MinFontSizeSp].
  */
 @Composable
 fun WordCard(
@@ -89,7 +90,9 @@ fun WordCard(
             textAlign = TextAlign.Center,
             maxLines = MaxWordLines,
             onTextLayout = { result ->
-                if (result.hasVisualOverflow && fontSizeSp > MinFontSizeSp) {
+                val lineEnds = (0 until result.lineCount - 1).map { result.getLineEnd(it) }
+                val tooBig = result.hasVisualOverflow || breaksInsideWord(word, lineEnds)
+                if (tooBig && fontSizeSp > MinFontSizeSp) {
                     fontSizeSp = (fontSizeSp - FontStepSp).coerceAtLeast(MinFontSizeSp)
                 }
             },
@@ -112,4 +115,13 @@ private fun WordCardPreview() {
             WordCard(word = "Neprikosnoveno", tint = AliasColors.Skip, offsetX = -120f)
         }
     }
+}
+
+/**
+ * True when a soft line break (at one of [lineEnds], the exclusive end offset of every line but
+ * the last) splits a word rather than falling on a space or after a hyphen. A word card must never
+ * read "organizirat / i": the explainer has to take the word in at a glance.
+ */
+internal fun breaksInsideWord(text: String, lineEnds: List<Int>): Boolean = lineEnds.any { end ->
+    end in 1 until text.length && !text[end - 1].isWhitespace() && text[end - 1] != '-' && !text[end].isWhitespace()
 }
