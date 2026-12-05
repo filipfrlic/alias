@@ -5,37 +5,44 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
+/**
+ * Content checks on every shipped word list, per language: big enough to play many games, no
+ * duplicates (case-insensitive) across a language's files, every word categorised. Languages are
+ * found by file name (`words_<lang>_<part>.json`), so a new list is covered the moment it lands.
+ */
 class WordListValidationTest {
-    private val fileNames = listOf("words_hr_a.json", "words_hr_b.json", "words_hr_c.json", "words_hr_d.json")
     private val rawDir = File("src/main/res/raw")
 
-    private fun loadAll(): List<Word> = fileNames.flatMap { name ->
-        val file = File(rawDir, name)
+    private fun listsByLanguage(): Map<String, List<File>> {
         assertTrue(
-            "Missing word list resource: ${file.absolutePath} (unit tests must run with the app module dir as CWD)",
-            file.exists(),
+            "Missing raw resources dir: ${rawDir.absolutePath} (unit tests must run with the app module dir as CWD)",
+            rawDir.isDirectory,
         )
-        WordParser.parse(file.readText())
+        return rawDir.listFiles { f -> f.name.matches(Regex("words_[a-z]{2}_[a-z]\\.json")) }!!
+            .sortedBy { it.name }
+            .groupBy { it.name.substring(6, 8) }
     }
 
-    @Test fun `word lists satisfy content requirements`() {
-        val words = loadAll()
+    @Test fun `croatian and english lists ship`() {
+        val languages = listsByLanguage().keys
+        assertTrue("languages found: $languages", languages.containsAll(listOf("hr", "en")))
+    }
 
-        assertTrue("Expected at least 1500 words total, got ${words.size}", words.size >= 1500)
+    @Test fun `every word list satisfies content requirements`() {
+        listsByLanguage().forEach { (language, files) ->
+            val words: List<Word> = files.flatMap { WordParser.parse(it.readText()) }
 
-        val normalizedTexts = words.map { it.text.trim().lowercase() }
-        val duplicateCounts = normalizedTexts.groupingBy { it }.eachCount().filterValues { it > 1 }
-        assertTrue(
-            "Found case-insensitive duplicate words across the word list files: ${duplicateCounts.keys.sorted()}",
-            duplicateCounts.isEmpty(),
-        )
+            assertTrue("[$language] expected at least 1500 words, got ${words.size}", words.size >= 1500)
 
-        words.forEach { word ->
-            assertTrue("Word '${word.text}' has a blank category", word.category.isNotBlank())
+            val duplicates = words.map { it.text.trim().lowercase() }
+                .groupingBy { it }.eachCount().filterValues { it > 1 }.keys.sorted()
+            assertTrue("[$language] case-insensitive duplicates across files: $duplicates", duplicates.isEmpty())
+
+            words.forEach { word ->
+                assertTrue("[$language] '${word.text}' has a blank category", word.category.isNotBlank())
+            }
+
+            println("[$language] ${words.size} words: ${words.groupingBy { it.category }.eachCount().toSortedMap()}")
         }
-
-        val countsByCategory = words.groupingBy { it.category }.eachCount().toSortedMap()
-        println("Total words: ${words.size}")
-        println("Words by category: $countsByCategory")
     }
 }
