@@ -12,6 +12,7 @@
     <string name="points_to_win">Bodovi za pobjedu</string>
     <string name="round_duration">Trajanje runde</string>
     <string name="skip_penalty">Kazna za preskakanje</string>
+    <string name="sound">Zvučni signali</string>
     <string name="save">Spremi</string>
     <string name="explains">Objašnjava</string>
     <string name="guesses">Pogađa</string>
@@ -49,4 +50,15 @@
     <string name="cd_increase_points">Povećaj bodove za pobjedu</string>
     <string name="cd_decrease_seconds">Skrati trajanje runde</string>
     <string name="cd_increase_seconds">Produlji trajanje runde</string>
+    <!-- Sharing and invites -->
+    <string name="invite_friends">Pozovi prijatelje</string>
+    <string name="invite_scan_hint">Neka skeniraju kod kamerom mobitela. Alias je besplatan i bez oglasa.</string>
+    <string name="share_link">Podijeli poveznicu</string>
+    <string name="share_result">Podijeli rezultat</string>
+    <string name="share_chooser">Podijeli putem</string>
+    <string name="invite_share_text">Igrajmo Alias – društvenu igru riječima! Besplatno, bez oglasa i bez interneta: %1$s</string>
+    <string name="result_winner">🏆 Pobjednik partije Aliasa: %1$s!</string>
+    <string name="result_no_winner">🎉 Odigrali smo partiju Aliasa!</string>
+    <string name="result_footer">Igrajte i vi, besplatno i bez oglasa: %1$s</string>
+    <string name="cd_qr">QR kod za preuzimanje Aliasa s Google Playa</string>
 </resources>

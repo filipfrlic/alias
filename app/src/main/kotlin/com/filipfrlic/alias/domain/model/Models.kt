@@ -6,6 +6,8 @@ import kotlinx.serialization.Serializable
     val pointsToWin: Int = 50,
     val roundSeconds: Int = 60,
     val skipPenalty: Boolean = false,
+    /** Ticks through the last seconds and a buzzer at time-up, so the whole table hears the clock. */
+    val soundOn: Boolean = true,
 )
 
 /** Word as loaded from resources. */

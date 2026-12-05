@@ -15,9 +15,12 @@ import com.filipfrlic.alias.AliasApp
 import com.filipfrlic.alias.R
 import com.filipfrlic.alias.data.game.GameStateRepository
 import com.filipfrlic.alias.data.settings.SettingsRepository
+import com.filipfrlic.alias.data.usage.UsageRepository
 import com.filipfrlic.alias.data.words.RawResourceWordSource
 import com.filipfrlic.alias.data.words.WordRepository
+import com.filipfrlic.alias.platform.ToneRoundSounds
 import com.filipfrlic.alias.ui.game.GameViewModel
+import com.filipfrlic.alias.ui.game.RoundSounds
 import com.filipfrlic.alias.ui.home.HomeViewModel
 import com.filipfrlic.alias.ui.setup.SetupViewModel
 import kotlin.random.Random
@@ -58,7 +61,12 @@ class AppContainer(context: Context) {
 
     val gameStateRepository: GameStateRepository = GameStateRepository(gameDataStore)
 
+    val usageRepository: UsageRepository = UsageRepository(settingsDataStore)
+
     val random: Random = Random.Default
+
+    /** Process-wide so the time-up tone outlives the play screen it was started from. */
+    val roundSounds: RoundSounds = ToneRoundSounds()
 
     private companion object {
         const val SETTINGS_STORE = "settings"
@@ -86,7 +94,9 @@ object AppViewModelProvider {
                 wordRepo = container.wordRepository,
                 settingsRepo = container.settingsRepository,
                 gameRepo = container.gameStateRepository,
+                usageRepo = container.usageRepository,
                 random = container.random,
+                sounds = container.roundSounds,
             )
         }
     }

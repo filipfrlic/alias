@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.filipfrlic.alias.data.game.GameStateRepository
 import com.filipfrlic.alias.data.settings.SettingsRepository
+import com.filipfrlic.alias.data.usage.UsageRepository
 import com.filipfrlic.alias.data.words.WordRepository
 import com.filipfrlic.alias.domain.engine.GameEngine
 import com.filipfrlic.alias.domain.engine.countdownFlow
@@ -27,6 +28,16 @@ import kotlin.random.Random
 private const val DEFAULT_PRE_COUNTDOWN_STEP_MILLIS = 700L
 
 /**
+ * Finished-match counts at which the player is asked for a Play rating: not after the first game
+ * (they may only be trying it), then a few times as they keep coming back. Play applies its own
+ * quota on top and may silently show nothing.
+ */
+private val REVIEW_PROMPT_AT = setOf(2, 5, 12, 30)
+
+/** Closing seconds of a round that tick audibly (the play screen ticks the same ones by haptics). */
+private const val URGENT_SECONDS = 5
+
+/**
  * Owns the single in-flight game. Every state change is mirrored to [GameStateRepository] so the
  * game survives process death; reaching [GamePhase.GAME_OVER] clears it instead of saving, because
  * a finished match must not be offered as "resume".
@@ -39,7 +50,9 @@ class GameViewModel(
     private val wordRepo: WordRepository,
     private val settingsRepo: SettingsRepository,
     private val gameRepo: GameStateRepository,
+    private val usageRepo: UsageRepository,
     private val random: Random,
+    private val sounds: RoundSounds = RoundSounds.None,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val preCountdownStepMillis: Long = DEFAULT_PRE_COUNTDOWN_STEP_MILLIS,
 ) : ViewModel() {
@@ -53,6 +66,18 @@ class GameViewModel(
     /** 3, then 2, then 1, then null once the round is actually running. */
     private val _preCountdown = MutableStateFlow<Int?>(null)
     val preCountdown: StateFlow<Int?> = _preCountdown.asStateFlow()
+
+    private val _askForReview = MutableStateFlow(false)
+
+    /**
+     * True once a match has just ended at one of the [REVIEW_PROMPT_AT] milestones. The game-over
+     * screen launches Play's in-app review and then calls [reviewPromptHandled].
+     */
+    val askForReview: StateFlow<Boolean> = _askForReview.asStateFlow()
+
+    fun reviewPromptHandled() {
+        _askForReview.value = false
+    }
 
     /** The pre-countdown plus round timer of the current turn; see [cancelTurn]. */
     private var turnJob: Job? = null
@@ -129,9 +154,12 @@ class GameViewModel(
             val playing = mutateInPhase(GamePhase.TURN_INTRO) { GameEngine.startTurn(it) } ?: return@launch
             gameRepo.save(playing)
 
+            val soundOn = playing.settings.soundOn
             countdownFlow(playing.settings.roundSeconds).collect { seconds ->
                 _secondsLeft.value = seconds
+                if (soundOn && seconds in 1..URGENT_SECONDS) sounds.tick()
                 if (seconds == 0) {
+                    if (soundOn) sounds.timeUp()
                     val finished = mutateInPhase(GamePhase.PLAYING) { GameEngine.timeUp(it) } ?: return@collect
                     gameRepo.save(finished)
                 }
@@ -161,7 +189,12 @@ class GameViewModel(
         viewModelScope.launch {
             val updated = mutateInPhase(GamePhase.REVIEW) { GameEngine.applyReview(it) } ?: return@launch
             _secondsLeft.value = updated.settings.roundSeconds
-            if (updated.phase == GamePhase.GAME_OVER) gameRepo.clear() else gameRepo.save(updated)
+            if (updated.phase == GamePhase.GAME_OVER) {
+                gameRepo.clear()
+                if (usageRepo.recordCompletedGame() in REVIEW_PROMPT_AT) _askForReview.value = true
+            } else {
+                gameRepo.save(updated)
+            }
         }
     }
 

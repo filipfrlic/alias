@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import com.filipfrlic.alias.data.game.GameStateRepository
 import com.filipfrlic.alias.data.settings.SettingsRepository
+import com.filipfrlic.alias.data.usage.UsageRepository
 import com.filipfrlic.alias.data.words.WordRepository
 import com.filipfrlic.alias.data.words.WordSource
 import com.filipfrlic.alias.domain.engine.GameEngine
@@ -60,6 +61,14 @@ class GameViewModelTest {
     private lateinit var wordRepo: WordRepository
     private lateinit var settingsRepo: SettingsRepository
     private lateinit var gameRepo: GameStateRepository
+    private lateinit var usageRepo: UsageRepository
+
+    private class CountingSounds : RoundSounds {
+        var ticks = 0
+        var timeUps = 0
+        override fun tick() { ticks++ }
+        override fun timeUp() { timeUps++ }
+    }
 
     @Before
     fun setUp() {
@@ -67,6 +76,7 @@ class GameViewModelTest {
         wordRepo = WordRepository(FakeWordSource(wordsJson))
         settingsRepo = SettingsRepository(newDataStore("settings"))
         gameRepo = GameStateRepository(newDataStore("game"))
+        usageRepo = UsageRepository(newDataStore("usage"))
     }
 
     @After
@@ -80,11 +90,13 @@ class GameViewModelTest {
             produceFile = { File(tmpFolder.root, "$name.preferences_pb") },
         )
 
-    private fun viewModel() = GameViewModel(
+    private fun viewModel(sounds: RoundSounds = RoundSounds.None) = GameViewModel(
         wordRepo = wordRepo,
         settingsRepo = settingsRepo,
         gameRepo = gameRepo,
+        usageRepo = usageRepo,
         random = Random(1),
+        sounds = sounds,
         defaultDispatcher = mainDispatcher,
         preCountdownStepMillis = PRE_STEP,
     )
@@ -368,6 +380,73 @@ class GameViewModelTest {
         assertEquals(GamePhase.TURN_INTRO, state.phase)
         assertEquals(1, state.teams[1].score)
         assertEquals(state, gameRepo.saved.first())
+    }
+
+    @Test fun `a round ticks through its last five seconds and sounds time-up once`() = runTest {
+        settingsRepo.update { it.copy(roundSeconds = 7) }
+        val sounds = CountingSounds()
+        val viewModel = viewModel(sounds)
+        viewModel.newGame(drafts)
+        advanceUntilIdle()
+
+        viewModel.beginTurn()
+        // 7 and 6 are silent; 5 arrives two seconds into the round.
+        advanceTimeBy(PRE_TOTAL + 1_000 + 1)
+        assertEquals(0, sounds.ticks)
+        advanceTimeBy(1_000)
+        assertEquals(1, sounds.ticks)
+
+        advanceUntilIdle()
+        assertEquals(5, sounds.ticks)
+        assertEquals(1, sounds.timeUps)
+        assertEquals(GamePhase.REVIEW, viewModel.state.value?.phase)
+    }
+
+    @Test fun `a round with sound off plays nothing`() = runTest {
+        settingsRepo.update { it.copy(roundSeconds = 3, soundOn = false) }
+        val sounds = CountingSounds()
+        val viewModel = viewModel(sounds)
+        viewModel.newGame(drafts)
+        advanceUntilIdle()
+
+        viewModel.beginTurn()
+        advanceUntilIdle()
+
+        assertEquals(GamePhase.REVIEW, viewModel.state.value?.phase)
+        assertEquals(0, sounds.ticks)
+        assertEquals(0, sounds.timeUps)
+    }
+
+    @Test fun `abandoning mid-round never sounds time-up`() = runTest {
+        settingsRepo.update { it.copy(roundSeconds = 3) }
+        val sounds = CountingSounds()
+        val viewModel = viewModel(sounds)
+        viewModel.newGame(drafts)
+        advanceUntilIdle()
+
+        viewModel.beginTurn()
+        advanceTimeBy(PRE_TOTAL + 1)
+        viewModel.abandon()
+        advanceUntilIdle()
+
+        assertEquals(0, sounds.timeUps)
+    }
+
+    @Test fun `the second finished match asks for a review, the first and third do not`() = runTest {
+        val asked = mutableListOf<Boolean>()
+        repeat(3) {
+            gameRepo.save(reviewState(pointsToWin = 1))
+            val viewModel = viewModel()
+            viewModel.resume()
+            advanceUntilIdle()
+            viewModel.continueAfterReview()
+            advanceUntilIdle()
+            assertEquals(GamePhase.GAME_OVER, viewModel.state.value?.phase)
+            asked += viewModel.askForReview.value
+            viewModel.reviewPromptHandled()
+            assertFalse(viewModel.askForReview.value)
+        }
+        assertEquals(listOf(false, true, false), asked)
     }
 
     @Test fun `continueAfterReview clears the saved game when the match ends`() = runTest {

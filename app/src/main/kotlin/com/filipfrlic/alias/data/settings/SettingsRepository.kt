@@ -15,6 +15,7 @@ import java.io.IOException
 private val POINTS_TO_WIN = intPreferencesKey("points_to_win")
 private val ROUND_SECONDS = intPreferencesKey("round_seconds")
 private val SKIP_PENALTY = booleanPreferencesKey("skip_penalty")
+private val SOUND_ON = booleanPreferencesKey("sound_on")
 
 private val defaults = GameSettings()
 
@@ -22,6 +23,7 @@ private fun Preferences.toGameSettings(): GameSettings = GameSettings(
     pointsToWin = this[POINTS_TO_WIN] ?: defaults.pointsToWin,
     roundSeconds = this[ROUND_SECONDS] ?: defaults.roundSeconds,
     skipPenalty = this[SKIP_PENALTY] ?: defaults.skipPenalty,
+    soundOn = this[SOUND_ON] ?: defaults.soundOn,
 )
 
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
@@ -42,6 +44,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             prefs[POINTS_TO_WIN] = updated.pointsToWin
             prefs[ROUND_SECONDS] = updated.roundSeconds
             prefs[SKIP_PENALTY] = updated.skipPenalty
+            prefs[SOUND_ON] = updated.soundOn
         }
     }
 }

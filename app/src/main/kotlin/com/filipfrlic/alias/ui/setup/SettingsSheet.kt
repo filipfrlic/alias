@@ -146,9 +146,16 @@ private fun SettingsSheetContent(
             increaseContentDescription = stringResource(R.string.cd_increase_seconds),
         )
 
-        SkipPenaltyRow(
+        SwitchRow(
+            label = stringResource(R.string.skip_penalty),
             checked = settings.skipPenalty,
             onCheckedChange = { penalty -> onUpdateSettings { it.copy(skipPenalty = penalty) } },
+        )
+
+        SwitchRow(
+            label = stringResource(R.string.sound),
+            checked = settings.soundOn,
+            onCheckedChange = { on -> onUpdateSettings { it.copy(soundOn = on) } },
         )
 
         GlowButton(text = stringResource(R.string.save), onClick = onSave)
@@ -156,7 +163,8 @@ private fun SettingsSheetContent(
 }
 
 @Composable
-private fun SkipPenaltyRow(
+private fun SwitchRow(
+    label: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -173,7 +181,7 @@ private fun SkipPenaltyRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = stringResource(R.string.skip_penalty),
+            text = label,
             style = MaterialTheme.typography.bodyLarge,
             color = AliasColors.OnBackground,
             modifier = Modifier.weight(1f),

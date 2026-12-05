@@ -1,5 +1,6 @@
 package com.filipfrlic.alias.ui.navigation
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,6 +25,7 @@ import androidx.navigation.compose.rememberNavController
 import com.filipfrlic.alias.di.AppViewModelProvider
 import com.filipfrlic.alias.domain.model.GamePhase
 import com.filipfrlic.alias.domain.model.TeamDraft
+import com.filipfrlic.alias.platform.launchPlayReview
 import com.filipfrlic.alias.ui.game.GameViewModel
 import com.filipfrlic.alias.ui.game.over.GameOverScreen
 import com.filipfrlic.alias.ui.game.play.PlayScreen
@@ -34,11 +36,15 @@ import com.filipfrlic.alias.ui.home.HomeViewModel
 import com.filipfrlic.alias.ui.setup.SetupViewModel
 import com.filipfrlic.alias.ui.setup.TeamSetupScreen
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val ENTER_MILLIS = 300
 private const val EXIT_MILLIS = 200
+
+/** Lets the podium and confetti play out before Play's rating card slides over them. */
+private const val REVIEW_PROMPT_DELAY_MILLIS = 2_500L
 
 /** Destinations slide in from a third of the way across the screen rather than the full width. */
 private const val SLIDE_FRACTION = 3
@@ -263,6 +269,19 @@ fun AliasNavHost(
                 val onHome: () -> Unit = {
                     gameViewModel.abandon()
                     navController.navigate(HomeRoute) { popUpTo(HomeRoute) { inclusive = true } }
+                }
+
+                // Ask for a rating at the high point — confetti still falling, winner on screen —
+                // but only once the celebration has had a moment. Handled before launching so a
+                // recomposition can never ask twice.
+                val askForReview by gameViewModel.askForReview.collectAsStateWithLifecycle()
+                val activity = LocalActivity.current
+                LaunchedEffect(askForReview) {
+                    if (askForReview && activity != null) {
+                        gameViewModel.reviewPromptHandled()
+                        delay(REVIEW_PROMPT_DELAY_MILLIS)
+                        launchPlayReview(activity)
+                    }
                 }
 
                 state?.let { GameOverScreen(it, onRematch, onHome) }

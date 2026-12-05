@@ -15,13 +15,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.filipfrlic.alias.R
 import com.filipfrlic.alias.ui.components.GlowButton
 import com.filipfrlic.alias.ui.components.GlowVariant
+import com.filipfrlic.alias.ui.share.InviteSheet
 import com.filipfrlic.alias.ui.theme.AliasColors
 import com.filipfrlic.alias.ui.theme.AliasTheme
 import com.filipfrlic.alias.ui.theme.Motion
@@ -52,6 +62,9 @@ private const val WordmarkShadowBlurRadius = 32f
 
 /** Delay applied to "Nova igra" so it lands 80 ms after "Nastavi igru" (which has no delay). */
 private const val NewGameStaggerMillis = 80
+
+/** The invite link arrives last: it is an extra, not the next step. */
+private const val InviteStaggerMillis = 240
 
 /**
  * The first screen: wordmark, tagline, and one or two entrance-animated [GlowButton]s.
@@ -70,6 +83,7 @@ fun HomeScreen(
     // initial value on first composition. Flipping this a beat later runs the whole entrance.
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
+    var inviteVisible by rememberSaveable { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -124,7 +138,7 @@ fun HomeScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 32.dp),
+                    .padding(bottom = 20.dp),
             ) {
                 // Sits above "Nova igra"; toggles in/out on its own whenever hasSavedGame changes,
                 // not just at entrance (e.g. after abandoning a game while Home stays composed).
@@ -152,9 +166,34 @@ fun HomeScreen(
                         onClick = onNewGame,
                     )
                 }
+
+                AnimatedVisibility(
+                    visible = entered,
+                    enter = fadeIn(animationSpec = tween(delayMillis = InviteStaggerMillis)),
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) {
+                    TextButton(
+                        onClick = { inviteVisible = true },
+                        colors = ButtonDefaults.textButtonColors(contentColor = AliasColors.PrimaryGlow),
+                        modifier = Modifier.padding(top = 12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.QrCode2,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.invite_friends),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
             }
         }
     }
+
+    if (inviteVisible) InviteSheet(onDismiss = { inviteVisible = false })
 }
 
 /**

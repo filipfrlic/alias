@@ -24,18 +24,30 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -55,6 +67,11 @@ import com.filipfrlic.alias.ui.components.Confetti
 import com.filipfrlic.alias.ui.components.GlowButton
 import com.filipfrlic.alias.ui.components.GlowVariant
 import com.filipfrlic.alias.ui.components.TeamAvatar
+import com.filipfrlic.alias.ui.share.InviteSheet
+import com.filipfrlic.alias.ui.share.ShareCampaign
+import com.filipfrlic.alias.ui.share.playLink
+import com.filipfrlic.alias.ui.share.scoreLines
+import com.filipfrlic.alias.ui.share.shareText
 import com.filipfrlic.alias.ui.theme.AliasColors
 import com.filipfrlic.alias.ui.theme.AliasTheme
 import com.filipfrlic.alias.ui.theme.Motion
@@ -117,6 +134,8 @@ fun GameOverScreen(
     onHome: () -> Unit,
 ) {
     BackHandler { onHome() }
+    var inviteVisible by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
 
     // rematch() resets every score to zero and pushes that state while this screen is still fading
     // out, which would collapse the bars and flip the winner's name mid-transition. Freezing the
@@ -158,6 +177,23 @@ fun GameOverScreen(
                     .padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                val resultText = resultShareText(finalState, winner)
+                val chooserTitle = stringResource(R.string.share_chooser)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    ShareAction(
+                        icon = Icons.Rounded.Share,
+                        label = stringResource(R.string.share_result),
+                        onClick = { context.shareText(resultText, chooserTitle) },
+                    )
+                    ShareAction(
+                        icon = Icons.Rounded.QrCode2,
+                        label = stringResource(R.string.invite_friends),
+                        onClick = { inviteVisible = true },
+                    )
+                }
                 GlowButton(text = stringResource(R.string.rematch), onClick = onRematch)
                 GlowButton(
                     text = stringResource(R.string.home),
@@ -170,6 +206,33 @@ fun GameOverScreen(
         // Decorative and pointer-transparent (a bare Canvas), so it sits above the buttons without
         // stealing their taps. It stops itself after three seconds.
         Confetti(trigger = true)
+    }
+
+    if (inviteVisible) InviteSheet(onDismiss = { inviteVisible = false })
+}
+
+/** "🏆 Pobjednik …", the standings, and the Play link — what lands in the group chat. */
+@Composable
+private fun resultShareText(state: GameState, winner: Team?): String {
+    val headline = if (winner != null) {
+        stringResource(R.string.result_winner, winner.name)
+    } else {
+        stringResource(R.string.result_no_winner)
+    }
+    val footer = stringResource(R.string.result_footer, playLink(ShareCampaign.Result))
+    return "$headline\n\n${scoreLines(state.teams)}\n\n$footer"
+}
+
+/** A quiet icon-and-label action, so the two big buttons below stay the obvious next step. */
+@Composable
+private fun ShareAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        colors = ButtonDefaults.textButtonColors(contentColor = AliasColors.PrimaryGlow),
+    ) {
+        Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
 
