@@ -35,7 +35,7 @@ KAKO SE IGRA
 • Prvi tim koji dosegne zadani broj bodova pobjeđuje.
 
 ŠTO NUDI ALIAS
-• Više od 1800 hrvatskih riječi u 20 kategorija: životinje, hrana, zanimanja, glagoli, pridjevi, Hrvatska, svakodnevica i poneki zaokret koji će nasmijati cijelu ekipu.
+• Više od 2200 hrvatskih riječi u 20 kategorija: životinje, hrana, zanimanja, blagdani, filmovi i bajke, Hrvatska, svakodnevica i poneki zaokret koji će nasmijati cijelu ekipu.
 • Timovi s vlastitim imenima, bojama i maskotama.
 • Podesiva pravila: bodovi za pobjedu, trajanje runde i kazna za preskakanje.
 • Veliki, jasan timer i riječ koju se vidi i s druge strane stola.

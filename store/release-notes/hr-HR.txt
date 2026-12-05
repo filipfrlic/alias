@@ -1,9 +1,8 @@
-Alias 2.0 – potpuno nova igra u istom džepu.
+Alias 2.1 – blagdansko izdanje 🎄
 
-• Novi izgled: tamna tema, animacije i maskote timova
-• Pregled runde: ispravi bodove prije nego se zbroje
-• Automatsko spremanje: nastavi igru točno gdje si stao
-• Podesiva kazna za preskakanje
-• Napisana iznova kao nativna Android aplikacija
+• 380 novih riječi: Božić, Nova godina, zima, filmovi i bajke, hrana, sport i krajevi Hrvatske – sada više od 2200 riječi
+• Zvučni signali: zadnjih pet sekundi otkucava, a kraj runde čuje cijeli stol (može se isključiti u postavkama)
+• Pozovi prijatelje: QR kod koji skeniraju mobitelom i mogu odmah igrati
+• Podijeli rezultat partije u grupnom chatu
 
-Napomena: igra iz starije verzije se ne prenosi – započnite novu.
+Sretni blagdani i dobra zabava!

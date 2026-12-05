@@ -6,7 +6,7 @@ import org.junit.Test
 import java.io.File
 
 class WordListValidationTest {
-    private val fileNames = listOf("words_hr_a.json", "words_hr_b.json", "words_hr_c.json")
+    private val fileNames = listOf("words_hr_a.json", "words_hr_b.json", "words_hr_c.json", "words_hr_d.json")
     private val rawDir = File("src/main/res/raw")
 
     private fun loadAll(): List<Word> = fileNames.flatMap { name ->

@@ -53,7 +53,7 @@ class AppContainer(context: Context) {
     val wordRepository: WordRepository = WordRepository(
         RawResourceWordSource(
             context = appContext,
-            resIds = listOf(R.raw.words_hr_a, R.raw.words_hr_b, R.raw.words_hr_c),
+            resIds = listOf(R.raw.words_hr_a, R.raw.words_hr_b, R.raw.words_hr_c, R.raw.words_hr_d),
         ),
     )
 
