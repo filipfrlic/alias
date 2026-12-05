@@ -17,6 +17,8 @@ alias-service-account@alias-424922.iam.gserviceaccount.com has "Release to produ
 Subcommands:
   latest-version-code            print the highest versionCode Play knows about, on any track
   upload AAB --version-code N    upload the bundle (+ R8 mapping) and roll it out on a track
+  promote --from internal        put the release that is on one track onto another (default
+                                 production), with its release notes: ship exactly what was tested
 """
 
 from __future__ import annotations
@@ -116,6 +118,35 @@ def upload(api, aab: Path, version_code: int, track: str, rollout: float, notes:
     print(f"released versionCode {version_code} on the {track} track at {status}")
 
 
+def promote(api, source: str, target: str, rollout: float):
+    edits = api.edits()
+    edit_id = edits.insert(packageName=PACKAGE, body={}).execute()["id"]
+    try:
+        releases = edits.tracks().get(packageName=PACKAGE, editId=edit_id, track=source).execute().get("releases", [])
+        live = [r for r in releases if r.get("status") in ("completed", "inProgress")]
+        if not live:
+            raise SystemExit(f"nothing released on the {source} track")
+        release = {k: v for k, v in live[0].items() if k in ("versionCodes", "name", "releaseNotes")}
+        if rollout >= 1.0:
+            release["status"] = "completed"
+        else:
+            release["status"] = "inProgress"
+            release["userFraction"] = rollout
+        edits.tracks().update(
+            packageName=PACKAGE, editId=edit_id, track=target, body={"track": target, "releases": [release]}
+        ).execute()
+        edits.validate(packageName=PACKAGE, editId=edit_id).execute()
+        edits.commit(packageName=PACKAGE, editId=edit_id).execute()
+    except HttpError as e:
+        try:
+            edits.delete(packageName=PACKAGE, editId=edit_id).execute()
+        except HttpError:
+            pass
+        raise SystemExit(f"Play API error: {e}")
+    status = "100 %" if rollout >= 1.0 else f"{rollout:.0%} staged rollout"
+    print(f"promoted versionCode {release['versionCodes']} from {source} to {target} at {status}")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -127,6 +158,10 @@ def main() -> None:
     up.add_argument("--rollout", type=float, default=1.0, help="user fraction, 0 < x <= 1 (default 1 = everyone)")
     up.add_argument("--notes", type=Path, help="hr-HR release notes text file (max 500 chars)")
     up.add_argument("--mapping", type=Path, help="R8 mapping.txt for this build")
+    pr = sub.add_parser("promote")
+    pr.add_argument("--from", dest="source", default="internal", choices=["internal", "alpha", "beta"])
+    pr.add_argument("--to", dest="target", default="production", choices=["alpha", "beta", "production"])
+    pr.add_argument("--rollout", type=float, default=1.0)
     args = p.parse_args()
 
     api = service()
@@ -135,6 +170,9 @@ def main() -> None:
         return
     if not 0 < args.rollout <= 1:
         sys.exit("--rollout must be in (0, 1]")
+    if args.cmd == "promote":
+        promote(api, args.source, args.target, args.rollout)
+        return
     if not args.aab.is_file():
         sys.exit(f"no such bundle: {args.aab}")
     upload(api, args.aab, args.version_code, args.track, args.rollout, args.notes, args.mapping)

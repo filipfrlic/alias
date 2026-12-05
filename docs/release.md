@@ -187,6 +187,20 @@ path.
 A staged rollout stays at its fraction until you raise it in Play Console → Production →
 *Manage rollout*; the script does not do that step. Watch Android vitals for a day first.
 
+### Recommended: internal first, then promote the same build
+
+```bash
+scripts/release.sh --track internal                                   # build, upload, test on a phone
+uv run scripts/play_upload.py promote --from internal --to production # same versionCode, same notes
+uv run scripts/play_upload.py promote --rollout 0.2                   # …or as a staged rollout
+```
+
+`promote` copies the release on the source track (its versionCodes, name and release notes) onto
+the target track, so production gets exactly the bundle that was tested, not a rebuild. Before
+promoting, install the internal build from the Play Store on a real phone (join the internal test
+in Play Console → Testing → Internal testing) and play one round: R8 only runs on release builds,
+and 2.1.0's first release build failed on a missing-class warning that debug builds never see.
+
 ### The manual way
 
 1. **Play Console → Test and release → Testing → Internal testing → Create new release.**
