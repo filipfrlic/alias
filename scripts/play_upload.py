@@ -19,6 +19,7 @@ Subcommands:
   upload AAB --version-code N    upload the bundle (+ R8 mapping) and roll it out on a track
   promote --from internal        put the release that is on one track onto another (default
                                  production), with its release notes: ship exactly what was tested
+  listings [--only en-US sr]     push store/metadata/<locale>/*.txt as the Play store listings
 """
 
 from __future__ import annotations
@@ -66,6 +67,19 @@ def latest_version_code(api) -> int:
     return max(codes, default=0)
 
 
+def read_notes(notes: Path) -> list[dict]:
+    """A folder of <locale>.txt files (hr-HR.txt, en-US.txt, …), or a single file taken as hr-HR."""
+    files = sorted(notes.glob("*.txt")) if notes.is_dir() else [notes]
+    result = []
+    for f in files:
+        text = f.read_text(encoding="utf-8").strip()
+        if len(text) > 500:
+            raise SystemExit(f"{f} is {len(text)} characters; Play allows 500")
+        locale = f.stem if notes.is_dir() else "hr-HR"
+        result.append({"language": locale, "text": text})
+    return result
+
+
 def upload(api, aab: Path, version_code: int, track: str, rollout: float, notes: Path | None, mapping: Path | None):
     edits = api.edits()
     edit_id = edits.insert(packageName=PACKAGE, body={}).execute()["id"]
@@ -96,11 +110,8 @@ def upload(api, aab: Path, version_code: int, track: str, rollout: float, notes:
         else:
             release["status"] = "inProgress"
             release["userFraction"] = rollout
-        if notes and notes.is_file():
-            text = notes.read_text(encoding="utf-8").strip()
-            if len(text) > 500:
-                raise SystemExit(f"release notes are {len(text)} characters; Play allows 500")
-            release["releaseNotes"] = [{"language": "hr-HR", "text": text}]
+        if notes:
+            release["releaseNotes"] = read_notes(notes)
 
         edits.tracks().update(
             packageName=PACKAGE, editId=edit_id, track=track, body={"track": track, "releases": [release]}
@@ -147,6 +158,57 @@ def promote(api, source: str, target: str, rollout: float):
     print(f"promoted versionCode {release['versionCodes']} from {source} to {target} at {status}")
 
 
+LIMITS = {"title": 30, "short_description": 80, "full_description": 4000}
+METADATA = Path(__file__).resolve().parent.parent / "store" / "metadata"
+
+
+def read_listings(only: list[str] | None) -> dict[str, dict[str, str]]:
+    """store/metadata/<locale>/{title,short_description,full_description}.txt, checked against Play's limits."""
+    listings = {}
+    for folder in sorted(p for p in METADATA.iterdir() if p.is_dir()):
+        if only and folder.name not in only:
+            continue
+        fields = {}
+        for name, limit in LIMITS.items():
+            text = (folder / f"{name}.txt").read_text(encoding="utf-8").strip()
+            if not text or len(text) > limit:
+                raise SystemExit(f"{folder.name}/{name}.txt is {len(text)} characters; Play allows 1–{limit}")
+            fields[name] = text
+        listings[folder.name] = fields
+    if not listings:
+        raise SystemExit(f"no listings found under {METADATA}")
+    return listings
+
+
+def push_listings(api, only: list[str] | None, dry_run: bool):
+    listings = read_listings(only)
+    for locale, f in listings.items():
+        print(f"{locale}: {f['title']!r} / {len(f['short_description'])} + {len(f['full_description'])} chars")
+    if dry_run:
+        print("dry run — nothing sent")
+        return
+    edits = api.edits()
+    edit_id = edits.insert(packageName=PACKAGE, body={}).execute()["id"]
+    try:
+        for locale, f in listings.items():
+            body = {
+                "language": locale,
+                "title": f["title"],
+                "shortDescription": f["short_description"],
+                "fullDescription": f["full_description"],
+            }
+            edits.listings().update(packageName=PACKAGE, editId=edit_id, language=locale, body=body).execute()
+        edits.validate(packageName=PACKAGE, editId=edit_id).execute()
+        edits.commit(packageName=PACKAGE, editId=edit_id).execute()
+    except HttpError as e:
+        try:
+            edits.delete(packageName=PACKAGE, editId=edit_id).execute()
+        except HttpError:
+            pass
+        raise SystemExit(f"Play API error: {e}")
+    print(f"updated {len(listings)} store listing(s); they go live once Play's review approves them")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -156,17 +218,27 @@ def main() -> None:
     up.add_argument("--version-code", type=int, required=True)
     up.add_argument("--track", default="production", choices=["internal", "alpha", "beta", "production"])
     up.add_argument("--rollout", type=float, default=1.0, help="user fraction, 0 < x <= 1 (default 1 = everyone)")
-    up.add_argument("--notes", type=Path, help="hr-HR release notes text file (max 500 chars)")
+    up.add_argument("--notes", type=Path, help="folder of <locale>.txt release notes, or one hr-HR file (max 500 chars each)")
     up.add_argument("--mapping", type=Path, help="R8 mapping.txt for this build")
     pr = sub.add_parser("promote")
     pr.add_argument("--from", dest="source", default="internal", choices=["internal", "alpha", "beta"])
     pr.add_argument("--to", dest="target", default="production", choices=["alpha", "beta", "production"])
     pr.add_argument("--rollout", type=float, default=1.0)
+    li = sub.add_parser("listings")
+    li.add_argument("--only", nargs="*", help="locales to send, e.g. en-US sr (default: every folder)")
+    li.add_argument("--dry-run", action="store_true", help="check lengths and print, send nothing")
     args = p.parse_args()
+
+    if args.cmd == "listings" and args.dry_run:
+        push_listings(None, args.only, dry_run=True)
+        return
 
     api = service()
     if args.cmd == "latest-version-code":
         print(latest_version_code(api))
+        return
+    if args.cmd == "listings":
+        push_listings(api, args.only, dry_run=False)
         return
     if not 0 < args.rollout <= 1:
         sys.exit("--rollout must be in (0, 1]")

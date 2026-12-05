@@ -18,7 +18,7 @@ TRACK=production
 ROLLOUT=1
 VERSION_CODE=""
 DRY_RUN=0
-NOTES=store/release-notes/hr-HR.txt
+NOTES=store/release-notes   # one <locale>.txt per language
 UPLOAD_CERT_SHA1="CE:F7:77:D5:92:3A:9C:7B:DB:DB:09:75:C9:D2:B0:C8:9F:B0:7A:E9"
 
 while [[ $# -gt 0 ]]; do
