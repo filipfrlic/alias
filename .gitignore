@@ -18,3 +18,4 @@
 # Web build: screenshots written by web/tools/e2e.py
 web/screenshots/
 web/tools/__pycache__/
+__pycache__/

@@ -4,6 +4,8 @@
 # dependencies = [
 #   "google-api-python-client>=2.150",
 #   "google-auth>=2.35",
+#   "google-auth-httplib2>=0.2",
+#   "httplib2>=0.22",
 # ]
 # ///
 """Talk to the Google Play Developer API for com.filipfrlic.alias.
@@ -33,10 +35,15 @@ from google.oauth2 import service_account
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload
+import httplib2
+from google_auth_httplib2 import AuthorizedHttp
 
 PACKAGE = "com.filipfrlic.alias"
 SCOPE = "https://www.googleapis.com/auth/androidpublisher"
 DEFAULT_CREDENTIALS = Path.home() / "keystores" / "alias-play-service-account.json"
+HTTP_TIMEOUT_S = 600
+RETRIES = 5
+CHUNK = 1024 * 1024  # resumable uploads go in 1 MiB pieces, each retried on its own
 
 
 def service():
@@ -48,7 +55,14 @@ def service():
             "Keys → Add key (JSON), move it there and chmod 600 it, or point ALIAS_PLAY_CREDENTIALS at it."
         )
     creds = service_account.Credentials.from_service_account_file(str(path), scopes=[SCOPE])
-    return build("androidpublisher", "v3", credentials=creds, cache_discovery=False)
+    # httplib2's default 60 s socket timeout is shorter than Play takes to answer a bundle upload on
+    # a slow link, and the client library does not retry by default.
+    raw = httplib2.Http(timeout=HTTP_TIMEOUT_S)
+    # A chunked resumable upload answers each chunk with 308 "Resume Incomplete", which httplib2
+    # would otherwise follow as a redirect and fail on (no Location header).
+    raw.redirect_codes = raw.redirect_codes - {308}
+    http = AuthorizedHttp(creds, http=raw)
+    return build("androidpublisher", "v3", http=http, cache_discovery=False, num_retries=RETRIES)
 
 
 def latest_version_code(api) -> int:
@@ -85,8 +99,8 @@ def upload(api, aab: Path, version_code: int, track: str, rollout: float, notes:
     edit_id = edits.insert(packageName=PACKAGE, body={}).execute()["id"]
     try:
         print(f"uploading {aab} ({aab.stat().st_size // 1024} KB) …", flush=True)
-        media = MediaFileUpload(str(aab), mimetype="application/octet-stream", resumable=True)
-        bundle = edits.bundles().upload(packageName=PACKAGE, editId=edit_id, media_body=media).execute()
+        media = MediaFileUpload(str(aab), mimetype="application/octet-stream", resumable=True, chunksize=CHUNK)
+        bundle = edits.bundles().upload(packageName=PACKAGE, editId=edit_id, media_body=media).execute(num_retries=RETRIES)
         got = int(bundle["versionCode"])
         if got != version_code:
             raise SystemExit(f"bundle carries versionCode {got}, expected {version_code}; refusing to release it")
