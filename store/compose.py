@@ -70,36 +70,83 @@ def screenshot(src, headline, sub, out, accent):
     d.rounded_rectangle((x - pad, top - pad, x + sw + pad, top + sh + pad), 70, fill=(20, 14, 40), outline=accent, width=4)
     im.paste(shot, (x, top), shot)
     im = im.crop((0, 0, W, H)).convert('RGB')
-    im.save(f'{OUT}/{out}', optimize=True)
+    im.save(out, optimize=True)
     print('wrote', out, im.size)
 
-shots = [
-    ('05-play.png', 'Objasni riječ prije nego istekne vrijeme', 'Jedan objašnjava, tim traži riječ. Točno ili preskoči – bez papira i pješčanog sata.', '01-igra.png', PRIMARY),
-    ('04b-turn-intro-scores.png', 'Jasno tko je na redu', 'Prije svake runde vidi se tko objašnjava, tko traži riječ i kako stoje svi timovi.', '02-runda.png', (56, 189, 248)),
-    ('07-game-over.png', 'Pobjednik na kraju igre', 'Ljestvica s bodovima i revanš s istim timovima jednim dodirom.', '03-pobjednik.png', (251, 191, 36)),
-    ('02-setup.png', 'Timovi u par sekundi', 'Dva igrača po timu, koliko god timova želite. Dodaj ili ukloni tim jednim dodirom.', '04-timovi.png', (52, 211, 153)),
-    ('06-review.png', 'Pregled runde', 'Ispravi svaki pogodak ili preskok prije nego se bodovi zbroje.', '05-pregled.png', (244, 114, 182)),
-    ('03-settings.png', 'Pravila po vašoj mjeri', 'Bodovi za pobjedu, trajanje runde i kazna za preskakanje.', '06-postavke.png', (139, 92, 246)),
-    ('01-home.png', 'Društvena igra riječima', 'Za obitelj, prijatelje i tulume. Bez oglasa, bez interneta, bez računa.', '07-alias.png', PRIMARY),
+# Per Play locale: (raw capture, headline, subline, accent) in listing order, then the feature
+# graphic's tagline and slogan. Raw captures live in store/raw/<locale>/ (see docs/release.md §6);
+# output goes to store/metadata/<locale>/images/, where scripts/play_upload.py picks it up.
+SHOT_ORDER = [
+    ('05-play.png', PRIMARY), ('04b-turn-intro-scores.png', (56, 189, 248)), ('07-game-over.png', (251, 191, 36)),
+    ('02-setup.png', (52, 211, 153)), ('06-review.png', (244, 114, 182)), ('03-settings.png', (139, 92, 246)),
+    ('01-home.png', PRIMARY),
 ]
-for s in shots: screenshot(*s)
+LOCALES = {
+    'hr-HR': ([
+        ('Objasni riječ prije nego istekne vrijeme', 'Jedan objašnjava, tim traži riječ. Točno ili preskoči – bez papira i pješčanog sata.'),
+        ('Jasno tko je na redu', 'Prije svake runde vidi se tko objašnjava, tko traži riječ i kako stoje svi timovi.'),
+        ('Pobjednik na kraju igre', 'Ljestvica s bodovima i revanš s istim timovima jednim dodirom.'),
+        ('Timovi u par sekundi', 'Dva igrača po timu, koliko god timova želite. Dodaj ili ukloni tim jednim dodirom.'),
+        ('Pregled runde', 'Ispravi svaki pogodak ili preskok prije nego se bodovi zbroje.'),
+        ('Pravila po vašoj mjeri', 'Bodovi za pobjedu, trajanje runde, kazna za preskakanje, zvuk i vlastite riječi.'),
+        ('Društvena igra riječima', 'Za obitelj, prijatelje i tulume. Bez oglasa, bez interneta, bez računa.'),
+    ], 'Igra riječima', 'Objasni  ·  Pogodi  ·  Pobijedi'),
+    'en-US': ([
+        ('Explain the word before time runs out', 'One explains, the team guesses. Correct or skip – no paper, no hourglass.'),
+        ('Always clear whose turn it is', 'Before every round: who explains, who guesses and how every team stands.'),
+        ('A winner at the end', 'Final scores and a rematch with the same teams in one tap.'),
+        ('Teams in seconds', 'Two players per team, as many teams as you like.'),
+        ('Round review', 'Fix any word marked wrong before the points are added up.'),
+        ('Your rules', 'Points to win, round length, skip penalty, sounds and your own words.'),
+        ('The party word game', 'For family, friends and parties. No ads, no internet, no account.'),
+    ], 'Party word game', 'Explain  ·  Guess  ·  Win'),
+    'sr': ([
+        ('Objasni reč pre nego što istekne vreme', 'Jedan objašnjava, tim pogađa. Tačno ili preskoči – bez papira i peščanog sata.'),
+        ('Uvek se zna ko je na redu', 'Pre svake runde vidi se ko objašnjava, ko pogađa i kako stoje svi timovi.'),
+        ('Pobednik na kraju igre', 'Tabela s poenima i revanš s istim timovima jednim dodirom.'),
+        ('Timovi za par sekundi', 'Dva igrača po timu, timova koliko god želite.'),
+        ('Pregled runde', 'Ispravite svaku reč pre nego što se poeni saberu.'),
+        ('Pravila po vašoj meri', 'Poeni za pobedu, trajanje runde, kazna za preskakanje, zvuk i vaše reči.'),
+        ('Društvena igra rečima', 'Za porodicu, prijatelje i žurke. Bez reklama, bez interneta, bez naloga.'),
+    ], 'Igra rečima', 'Objasni  ·  Pogodi  ·  Pobedi'),
+    'sl': ([
+        ('Razloži besedo, preden poteče čas', 'Eden razlaga, ekipa ugiba. Pravilno ali preskoči – brez papirja in peščene ure.'),
+        ('Vedno je jasno, kdo je na vrsti', 'Pred vsakim krogom vidite, kdo razlaga, kdo ugiba in kakšen je izid.'),
+        ('Zmagovalec na koncu igre', 'Lestvica s točkami in revanša z istimi ekipami z enim dotikom.'),
+        ('Ekipe v nekaj sekundah', 'Dva igralca na ekipo, ekip pa poljubno veliko.'),
+        ('Pregled kroga', 'Popravite vsako besedo, preden se točke seštejejo.'),
+        ('Pravila po vaši meri', 'Točke za zmago, dolžina kroga, kazen za preskok, zvok in lastne besede.'),
+        ('Družabna besedna igra', 'Za družino, prijatelje in zabave. Brez oglasov, brez interneta, brez računa.'),
+    ], 'Družabna besedna igra', 'Razloži  ·  Ugani  ·  Zmagaj'),
+}
 
-# ---- feature graphic 1024x500
-W, H = 1024, 500
-im = gradient(W, H, (26, 18, 51), (15, 10, 30)).convert('RGBA')
-glow_blob(im, 300, 250, 260, PRIMARY, 120)
-glow_blob(im, 800, 260, 220, (56, 189, 248), 60)
-d = ImageDraw.Draw(im)
-fw = font(150)
-# soft glow behind wordmark
-g = Image.new('RGBA', im.size, (0, 0, 0, 0)); ImageDraw.Draw(g).text((W // 2, 180), 'Alias', font=fw, fill=GLOW + (160,), anchor='mm')
-g = g.filter(ImageFilter.GaussianBlur(22)); im.paste(g, (0, 0), g)
-d.text((W // 2, 180), 'Alias', font=fw, fill=WHITE, anchor='mm')
-d.text((W // 2, 300), 'Igra riječima', font=font(52, 'SemiBold'), fill=MUTED, anchor='mm')
-d.text((W // 2, 400), 'Objasni  ·  Pogodi  ·  Pobijedi', font=font(34, 'Medium'), fill=(200, 190, 230), anchor='mm')
-for i, c in enumerate([(139, 92, 246), (56, 189, 248), (52, 211, 153), (251, 191, 36), (251, 113, 133), (244, 114, 182)]):
-    d.ellipse((W // 2 - 120 + i * 48 - 9, 455 - 9, W // 2 - 120 + i * 48 + 9, 455 + 9), fill=c)
-im.convert('RGB').save('store/feature-graphic.png', optimize=True); print('wrote feature-graphic.png')
+
+def feature_graphic(tagline, slogan, out):
+    W, H = 1024, 500
+    im = gradient(W, H, (26, 18, 51), (15, 10, 30)).convert('RGBA')
+    glow_blob(im, 300, 250, 260, PRIMARY, 120)
+    glow_blob(im, 800, 260, 220, (56, 189, 248), 60)
+    d = ImageDraw.Draw(im)
+    fw = font(150)
+    g = Image.new('RGBA', im.size, (0, 0, 0, 0)); ImageDraw.Draw(g).text((W // 2, 180), 'Alias', font=fw, fill=GLOW + (160,), anchor='mm')
+    g = g.filter(ImageFilter.GaussianBlur(22)); im.paste(g, (0, 0), g)
+    d.text((W // 2, 180), 'Alias', font=fw, fill=WHITE, anchor='mm')
+    d.text((W // 2, 300), tagline, font=font(52, 'SemiBold'), fill=MUTED, anchor='mm')
+    d.text((W // 2, 400), slogan, font=font(34, 'Medium'), fill=(200, 190, 230), anchor='mm')
+    for i, c in enumerate([(139, 92, 246), (56, 189, 248), (52, 211, 153), (251, 191, 36), (251, 113, 133), (244, 114, 182)]):
+        d.ellipse((W // 2 - 120 + i * 48 - 9, 455 - 9, W // 2 - 120 + i * 48 + 9, 455 + 9), fill=c)
+    im.convert('RGB').save(out, optimize=True); print('wrote', out)
+
+
+for locale, (captions, tagline, slogan) in LOCALES.items():
+    raw_dir = f'store/raw/{locale}'
+    if not os.path.isdir(raw_dir):
+        print(f'skip {locale}: no {raw_dir}'); continue
+    images = f'store/metadata/{locale}/images'
+    os.makedirs(f'{images}/phoneScreenshots', exist_ok=True)
+    for n, ((src, accent), (headline, sub)) in enumerate(zip(SHOT_ORDER, captions), 1):
+        screenshot(f'{locale}/{src}', headline, sub, f'{images}/phoneScreenshots/{n:02d}.png', accent)
+    feature_graphic(tagline, slogan, f'{images}/featureGraphic.png')
 
 # ---- 512x512 icon from the adaptive icon vectors (full-bleed square, Play rounds it)
 xml = open('app/src/main/res/drawable/ic_launcher_foreground.xml').read()

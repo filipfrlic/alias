@@ -22,6 +22,7 @@ Subcommands:
   promote --from internal        put the release that is on one track onto another (default
                                  production), with its release notes: ship exactly what was tested
   listings [--only en-US sr]     push store/metadata/<locale>/*.txt as the Play store listings
+           [--images]            …and replace each locale's screenshots and feature graphic
 """
 
 from __future__ import annotations
@@ -194,10 +195,22 @@ def read_listings(only: list[str] | None) -> dict[str, dict[str, str]]:
     return listings
 
 
-def push_listings(api, only: list[str] | None, dry_run: bool):
+def listing_images(locale: str) -> dict[str, list[Path]]:
+    """store/metadata/<locale>/images/: phoneScreenshots/*.png (in name order) and featureGraphic.png."""
+    root = METADATA / locale / "images"
+    found = {"phoneScreenshots": sorted((root / "phoneScreenshots").glob("*.png"))}
+    if (root / "featureGraphic.png").is_file():
+        found["featureGraphic"] = [root / "featureGraphic.png"]
+    return {kind: files for kind, files in found.items() if files}
+
+
+def push_listings(api, only: list[str] | None, dry_run: bool, images: bool = False):
     listings = read_listings(only)
     for locale, f in listings.items():
         print(f"{locale}: {f['title']!r} / {len(f['short_description'])} + {len(f['full_description'])} chars")
+        if images:
+            for kind, files in listing_images(locale).items():
+                print(f"  {kind}: {len(files)} file(s)")
     if dry_run:
         print("dry run — nothing sent")
         return
@@ -212,6 +225,17 @@ def push_listings(api, only: list[str] | None, dry_run: bool):
                 "fullDescription": f["full_description"],
             }
             edits.listings().update(packageName=PACKAGE, editId=edit_id, language=locale, body=body).execute()
+            if not images:
+                continue
+            # Replace, never append: Play keeps at most 8 phone screenshots per language.
+            for kind, files in listing_images(locale).items():
+                edits.images().deleteall(packageName=PACKAGE, editId=edit_id, language=locale, imageType=kind).execute()
+                for f in files:
+                    edits.images().upload(
+                        packageName=PACKAGE, editId=edit_id, language=locale, imageType=kind,
+                        media_body=MediaFileUpload(str(f), mimetype="image/png"),
+                    ).execute(num_retries=RETRIES)
+                print(f"  {locale}: uploaded {len(files)} {kind}")
         edits.validate(packageName=PACKAGE, editId=edit_id).execute()
         edits.commit(packageName=PACKAGE, editId=edit_id).execute()
     except HttpError as e:
@@ -241,10 +265,11 @@ def main() -> None:
     li = sub.add_parser("listings")
     li.add_argument("--only", nargs="*", help="locales to send, e.g. en-US sr (default: every folder)")
     li.add_argument("--dry-run", action="store_true", help="check lengths and print, send nothing")
+    li.add_argument("--images", action="store_true", help="also replace screenshots and the feature graphic")
     args = p.parse_args()
 
     if args.cmd == "listings" and args.dry_run:
-        push_listings(None, args.only, dry_run=True)
+        push_listings(None, args.only, dry_run=True, images=args.images)
         return
 
     api = service()
@@ -252,7 +277,7 @@ def main() -> None:
         print(latest_version_code(api))
         return
     if args.cmd == "listings":
-        push_listings(api, args.only, dry_run=False)
+        push_listings(api, args.only, dry_run=False, images=args.images)
         return
     if not 0 < args.rollout <= 1:
         sys.exit("--rollout must be in (0, 1]")
