@@ -1,8 +1,8 @@
-Alias 2.1 – blagdansko izdanje 🎄
+Alias 2.2 – vlastite riječi i novi jezici
 
-• 380 novih riječi: Božić, Nova godina, zima, filmovi i bajke, hrana, sport i krajevi Hrvatske – sada više od 2200 riječi
-• Zvučni signali: zadnjih pet sekundi otkucava, a kraj runde čuje cijeli stol (može se isključiti u postavkama)
-• Pozovi prijatelje: QR kod koji skeniraju mobitelom i mogu odmah igrati
-• Podijeli rezultat partije u grupnom chatu
+• Vlastite riječi: upišite imena, fore iz društva ili gradivo za sat – igrajte s njima uz ugrađene riječi ili samo s njima
+• Riječi na srpskom, slovenskom i engleskom – jezik birate u postavkama
+• Aplikacija je sada i na engleskom, srpskom i slovenskom
+• Ispravci: duge riječi više se ne lome usred riječi, imena timova prate jezik aplikacije
 
-Sretni blagdani i dobra zabava!
+Sretni blagdani!
