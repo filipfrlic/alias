@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tagline">Družabna besedna igra</string>
+
+    <string name="new_game">Nova igra</string>
+    <string name="resume_game">Nadaljuj igro</string>
+    <string name="teams">Ekipe</string>
+    <string name="add_team">Dodaj ekipo</string>
+    <string name="start_game">Začni igro</string>
+    <string name="settings">Nastavitve</string>
+    <string name="points_to_win">Točke za zmago</string>
+    <string name="round_duration">Dolžina kroga</string>
+    <string name="skip_penalty">Kazen za preskok</string>
+    <string name="sound">Zvočni signali</string>
+    <string name="word_language">Jezik besed</string>
+    <string name="custom_words">Lastne besede</string>
+    <string name="custom_words_hint">Vpišite svoje besede ali pojme, vsakega v svojo vrstico: imena, interne šale, današnjo snov. Pomešajo se z vgrajenimi besedami.</string>
+    <string name="custom_words_placeholder">teta Marija\npoletje na Bledu\nfotosinteza</string>
+    <string name="custom_words_only">Igraj samo z lastnimi besedami</string>
+    <string name="custom_words_only_needs">Samo lastne besede (vsaj %1$d)</string>
+    <!-- Slovenian needs one/two/few/other: 1 beseda, 2 besedi, 3 besede, 5 besed. -->
+    <plurals name="custom_words_count">
+        <item quantity="one">%1$d beseda</item>
+        <item quantity="two">%1$d besedi</item>
+        <item quantity="few">%1$d besede</item>
+        <item quantity="other">%1$d besed</item>
+    </plurals>
+    <string name="save">Shrani</string>
+    <string name="explains">Razlaga</string>
+    <string name="guesses">Ugiba</string>
+    <string name="go">Gremo</string>
+    <string name="skip">Preskoči</string>
+    <string name="correct">Pravilno</string>
+    <string name="round_over">Konec kroga</string>
+    <string name="continue_">Nadaljuj</string>
+    <string name="review_empty">Nobena beseda ni bila odigrana.</string>
+    <string name="game_over">Konec igre!</string>
+    <string name="winner">Zmagovalec</string>
+    <string name="rematch">Revanša (iste ekipe)</string>
+    <string name="home">Začetni zaslon</string>
+    <string name="player_1">Igralec 1</string>
+    <string name="player_2">Igralec 2</string>
+    <string name="abandon_title">Želite prekiniti igro?</string>
+    <string name="abandon_message">Napredek te igre bo izgubljen.</string>
+    <string name="abandon_confirm">Da, prekini</string>
+    <string name="abandon_cancel">Ne</string>
+
+    <string name="round_n">Krog %1$d</string>
+    <string name="seconds_format">%1$d s</string>
+    <!-- Announced by TalkBack for the countdown ring; Slovenian needs one/two/few/other. -->
+    <plurals name="seconds_left">
+        <item quantity="one">%1$d sekunda</item>
+        <item quantity="two">%1$d sekundi</item>
+        <item quantity="few">%1$d sekunde</item>
+        <item quantity="other">%1$d sekund</item>
+    </plurals>
+    <string name="default_team_name">Ekipa %1$d</string>
+    <string name="cd_back">Nazaj</string>
+    <string name="cd_settings">Nastavitve</string>
+    <string name="cd_remove_team">Odstrani ekipo</string>
+    <string name="cd_abandon">Prekini igro</string>
+    <string name="cd_decrease_points">Manj točk za zmago</string>
+    <string name="cd_increase_points">Več točk za zmago</string>
+    <string name="cd_decrease_seconds">Krajši krogi</string>
+    <string name="cd_increase_seconds">Daljši krogi</string>
+    <!-- Sharing and invites -->
+    <string name="invite_friends">Povabi prijatelje</string>
+    <string name="invite_scan_hint">Naj kodo skenirajo s kamero telefona. Alias je brezplačen in brez oglasov.</string>
+    <string name="share_link">Deli povezavo</string>
+    <string name="share_result">Deli rezultat</string>
+    <string name="share_chooser">Deli prek</string>
+    <string name="invite_share_text">Igrajmo Alias – družabno besedno igro! Brezplačno, brez oglasov in brez interneta: %1$s</string>
+    <string name="result_winner">🏆 Zmagovalec igre Alias: %1$s!</string>
+    <string name="result_no_winner">🎉 Pravkar smo odigrali partijo Aliasa!</string>
+    <string name="result_footer">Igrajte še vi, brezplačno in brez oglasov: %1$s</string>
+    <string name="cd_qr">QR-koda za prenos igre Alias z Google Play</string>
+</resources>
