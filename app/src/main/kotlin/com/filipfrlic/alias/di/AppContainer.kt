@@ -57,6 +57,7 @@ class AppContainer(context: Context) {
     val wordRepository: WordRepository = WordRepository(
         mapOf(
             WordLanguage.HR to listOf(R.raw.words_hr_a, R.raw.words_hr_b, R.raw.words_hr_c, R.raw.words_hr_d),
+            WordLanguage.SR to listOf(R.raw.words_sr_a, R.raw.words_sr_b, R.raw.words_sr_c),
             WordLanguage.SL to listOf(R.raw.words_sl_a, R.raw.words_sl_b, R.raw.words_sl_c),
             WordLanguage.EN to listOf(R.raw.words_en_a, R.raw.words_en_b, R.raw.words_en_c),
         ).mapValues { (_, ids) -> RawResourceWordSource(appContext, ids) },

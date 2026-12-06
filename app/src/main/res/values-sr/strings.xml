@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Serbian (Latin script, ekavian). -->
+<resources>
+    <string name="tagline">Igra rečima</string>
+
+    <string name="new_game">Nova igra</string>
+    <string name="resume_game">Nastavi igru</string>
+    <string name="teams">Timovi</string>
+    <string name="add_team">Dodaj tim</string>
+    <string name="start_game">Započni igru</string>
+    <string name="settings">Podešavanja</string>
+    <string name="points_to_win">Poeni za pobedu</string>
+    <string name="round_duration">Trajanje runde</string>
+    <string name="skip_penalty">Kazna za preskakanje</string>
+    <string name="sound">Zvučni signali</string>
+    <string name="word_language">Jezik reči</string>
+    <string name="custom_words">Vaše reči</string>
+    <string name="custom_words_hint">Upišite svoje reči ili pojmove, jedan po redu: imena, interne fore iz društva, gradivo sa časa. Mešaju se sa ugrađenim rečima.</string>
+    <string name="custom_words_placeholder">tetka Mira\nleto na Zlatiboru\nfotosinteza</string>
+    <string name="custom_words_only">Igraj samo sa svojim rečima</string>
+    <string name="custom_words_only_needs">Samo vaše reči (najmanje %1$d)</string>
+    <plurals name="custom_words_count">
+        <item quantity="one">%1$d reč</item>
+        <item quantity="few">%1$d reči</item>
+        <item quantity="other">%1$d reči</item>
+    </plurals>
+    <string name="save">Sačuvaj</string>
+    <string name="explains">Objašnjava</string>
+    <string name="guesses">Pogađa</string>
+    <string name="go">Kreni</string>
+    <string name="skip">Preskoči</string>
+    <string name="correct">Tačno</string>
+    <string name="round_over">Kraj runde</string>
+    <string name="continue_">Nastavi</string>
+    <string name="review_empty">Nijedna reč nije odigrana.</string>
+    <string name="game_over">Kraj igre!</string>
+    <string name="winner">Pobednik</string>
+    <string name="rematch">Revanš (isti timovi)</string>
+    <string name="home">Početni ekran</string>
+    <string name="player_1">Igrač 1</string>
+    <string name="player_2">Igrač 2</string>
+    <string name="abandon_title">Prekinuti igru?</string>
+    <string name="abandon_message">Napredak ove igre biće izgubljen.</string>
+    <string name="abandon_confirm">Da, prekini</string>
+    <string name="abandon_cancel">Ne</string>
+
+    <string name="round_n">Runda %1$d</string>
+    <string name="seconds_format">%1$d s</string>
+    <!-- Announced by TalkBack for the countdown ring; Serbian needs one/few/other. -->
+    <plurals name="seconds_left">
+        <item quantity="one">%1$d sekunda</item>
+        <item quantity="few">%1$d sekunde</item>
+        <item quantity="other">%1$d sekundi</item>
+    </plurals>
+    <string name="default_team_name">Tim %1$d</string>
+    <string name="cd_back">Nazad</string>
+    <string name="cd_settings">Podešavanja</string>
+    <string name="cd_remove_team">Ukloni tim</string>
+    <string name="cd_abandon">Prekini igru</string>
+    <string name="cd_decrease_points">Manje poena za pobedu</string>
+    <string name="cd_increase_points">Više poena za pobedu</string>
+    <string name="cd_decrease_seconds">Kraće runde</string>
+    <string name="cd_increase_seconds">Duže runde</string>
+
+    <!-- Sharing and invites -->
+    <string name="invite_friends">Pozovi prijatelje</string>
+    <string name="invite_scan_hint">Neka skeniraju kod kamerom telefona. Alias je besplatan i bez reklama.</string>
+    <string name="share_link">Podeli link</string>
+    <string name="share_result">Podeli rezultat</string>
+    <string name="share_chooser">Podeli preko</string>
+    <string name="invite_share_text">Hajde da igramo Alias, društvenu igru rečima! Besplatno, bez reklama i bez interneta: %1$s</string>
+    <string name="result_winner">🏆 Pobednik partije Aliasa: %1$s!</string>
+    <string name="result_no_winner">🎉 Upravo smo odigrali partiju Aliasa!</string>
+    <string name="result_footer">Igrajte i vi, besplatno i bez reklama: %1$s</string>
+    <string name="cd_qr">QR kod za preuzimanje Aliasa sa Google Playa</string>
+</resources>

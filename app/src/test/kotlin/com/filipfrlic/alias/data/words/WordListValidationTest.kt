@@ -23,9 +23,9 @@ class WordListValidationTest {
             .groupBy { it.name.substring(6, 8) }
     }
 
-    @Test fun `croatian and english lists ship`() {
+    @Test fun `every word language has a list`() {
         val languages = listsByLanguage().keys
-        assertTrue("languages found: $languages", languages.containsAll(listOf("hr", "en")))
+        assertTrue("languages found: $languages", languages.containsAll(listOf("hr", "sr", "sl", "en")))
     }
 
     @Test fun `every word list satisfies content requirements`() {
