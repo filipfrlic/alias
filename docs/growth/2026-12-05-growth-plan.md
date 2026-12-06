@@ -137,10 +137,13 @@ Targets: 2.1 → first 10 ratings by mid-January; Phase 2 → ≥5× weekly inst
 - [x] Phase 3 item 2: web version in `web/` (PWA, four languages, own words, rules pages for
       search), deployed by `.github/workflows/pages.yml` on pushes to `main`
 - [x] 2.2.0 (versionCode 102) on the **internal** track
-- [ ] **Owner:** promote 102 — `uv run scripts/play_upload.py promote --from internal --to production`
+- [x] 2.2.1 (versionCode 103) on the **internal** track: 2.2.0 plus always-light system-bar icons
+      (they vanished on phones in light mode) (2026-12-06)
+- [ ] **Owner:** promote 103 — `uv run scripts/play_upload.py promote --from internal --to production`
 - [ ] **Owner:** push the four store listings — `uv run scripts/play_upload.py listings`
 - [ ] **Owner:** Settings → Pages → Source "GitHub Actions", then merge PR #1 to deploy the web version
 - [ ] **Owner:** native-speaker review of the Serbian and Slovenian lists (uncertain entries are
       listed in `store/listings/sr.md` and `store/listings/sl.md`)
-- [ ] Next: localized screenshots per listing language (`store/compose.py`), Bosnian/Montenegrin
+- [x] Localized screenshots and feature graphics per listing language (`store/metadata/<locale>/images`)
+- [ ] Next: Bosnian/Montenegrin
       UI strings, German, teacher outreach one-pager
