@@ -82,7 +82,7 @@ SHOT_ORDER = [
     ('01-home.png', PRIMARY),
 ]
 LOCALES = {
-    'hr-HR': ([
+    'hr': ([
         ('Objasni riječ prije nego istekne vrijeme', 'Jedan objašnjava, tim traži riječ. Točno ili preskoči – bez papira i pješčanog sata.'),
         ('Jasno tko je na redu', 'Prije svake runde vidi se tko objašnjava, tko traži riječ i kako stoje svi timovi.'),
         ('Pobjednik na kraju igre', 'Ljestvica s bodovima i revanš s istim timovima jednim dodirom.'),

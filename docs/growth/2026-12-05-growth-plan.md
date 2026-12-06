@@ -139,8 +139,9 @@ Targets: 2.1 → first 10 ratings by mid-January; Phase 2 → ≥5× weekly inst
 - [x] 2.2.0 (versionCode 102) on the **internal** track
 - [x] 2.2.1 (versionCode 103) on the **internal** track: 2.2.0 plus always-light system-bar icons
       (they vanished on phones in light mode) (2026-12-06)
-- [ ] **Owner:** promote 103 — `uv run scripts/play_upload.py promote --from internal --to production`
-- [ ] **Owner:** push the four store listings — `uv run scripts/play_upload.py listings`
+- [x] 2.2.1 (103) promoted to production at 100 % (2026-12-06); pending Play review
+- [x] Four store listings (en-US, hr, sl, sr) plus hr screenshots/feature graphic sent for review
+      (2026-12-06). Play's listing code for Croatian is `hr`, not `hr-HR` (release notes take either)
 - [ ] **Owner:** Settings → Pages → Source "GitHub Actions", then merge PR #1 to deploy the web version
 - [ ] **Owner:** native-speaker review of the Serbian and Slovenian lists (uncertain entries are
       listed in `store/listings/sr.md` and `store/listings/sl.md`)
