@@ -129,4 +129,18 @@ Targets: 2.1 → first 10 ratings by mid-January; Phase 2 → ≥5× weekly inst
 - [x] 2.1.0 (101) promoted to production at 100 % by the owner (2026-12-05); pending Play review
 - [ ] **Owner:** Phase 1 item 7 (LiveOps card, screenshot experiment); listing copy in
       `store/listing.md` now says "više od 2200 riječi" — paste the updated full description
-- [ ] Phase 2 starts with the game-language architecture, then Serbian + Slovenian lists
+- [x] Phase 2 (2026-12-06): word-language setting (default from SIM/network country, then UI
+      language), word lists for Serbian (2,339), Slovenian (2,207) and English (1,928), UI in
+      English (default), Croatian, Serbian and Slovenian, per-app language on Android 13+,
+      store listings and release notes for all four in `store/metadata` / `store/release-notes`
+- [x] Phase 4 item "own words" shipped in 2.2 (mixed in, or alone from 10 words)
+- [x] Phase 3 item 2: web version in `web/` (PWA, four languages, own words, rules pages for
+      search), deployed by `.github/workflows/pages.yml` on pushes to `main`
+- [x] 2.2.0 (versionCode 102) on the **internal** track
+- [ ] **Owner:** promote 102 — `uv run scripts/play_upload.py promote --from internal --to production`
+- [ ] **Owner:** push the four store listings — `uv run scripts/play_upload.py listings`
+- [ ] **Owner:** Settings → Pages → Source "GitHub Actions", then merge PR #1 to deploy the web version
+- [ ] **Owner:** native-speaker review of the Serbian and Slovenian lists (uncertain entries are
+      listed in `store/listings/sr.md` and `store/listings/sl.md`)
+- [ ] Next: localized screenshots per listing language (`store/compose.py`), Bosnian/Montenegrin
+      UI strings, German, teacher outreach one-pager
