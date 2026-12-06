@@ -30,7 +30,7 @@ android {
         minSdk = 24
         targetSdk = 36
         versionCode = providers.gradleProperty("ALIAS_VERSION_CODE").get().toInt()
-        versionName = "2.2.0"
+        versionName = "2.2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     androidResources {
