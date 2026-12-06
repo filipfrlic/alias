@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -22,6 +23,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
+import com.filipfrlic.alias.R
 import com.filipfrlic.alias.di.AppViewModelProvider
 import com.filipfrlic.alias.domain.model.GamePhase
 import com.filipfrlic.alias.domain.model.TeamDraft
@@ -122,8 +124,18 @@ fun AliasNavHost(
             // newGame() suspends, so "Pokreni igru" stays tappable while it runs; without this
             // latch a double tap builds two games and pushes two copies of the game graph.
             var starting by remember { mutableStateOf(false) }
+            val resources = LocalResources.current
 
-            val onStart: (List<TeamDraft>) -> Unit = { drafts ->
+            val onStart: (List<TeamDraft>) -> Unit = { entered ->
+                // Blank names become "Tim 2" / "Igrač 1" in the UI language; the names are stored
+                // in the game, so they must be resolved here, where the resources are.
+                val drafts = entered.mapIndexed { index, draft ->
+                    draft.copy(
+                        name = draft.name.ifBlank { resources.getString(R.string.default_team_name, index + 1) },
+                        player1 = draft.player1.ifBlank { resources.getString(R.string.player_1) },
+                        player2 = draft.player2.ifBlank { resources.getString(R.string.player_2) },
+                    )
+                }
                 if (!starting) {
                     starting = true
                     scope.launch {

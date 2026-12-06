@@ -11,7 +11,8 @@ import kotlin.random.Random
 
 object GameEngine {
     /** Requires teams.size >= 2 and words non-empty, else IllegalArgumentException.
-     *  Blank team name -> "Tim N" (1-based). Blank player -> "Igrač 1" / "Igrač 2".
+     *  Blank team name -> "Tim N" (1-based). Blank player -> "Igrač 1" / "Igrač 2". A last resort:
+     *  the setup screen already fills blanks in the UI language before calling this.
      *  colorIndex = index % 8, emoji = TeamEmojis[index % 8]. Phase TURN_INTRO, team 0. */
     fun startGame(drafts: List<TeamDraft>, settings: GameSettings, words: List<String>, random: Random): GameState {
         require(drafts.size >= 2) { "startGame requires at least two teams" }
