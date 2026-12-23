@@ -171,7 +171,7 @@ scripts/release.sh --dry-run          # build and verify the signature, upload n
 The script asks Play for the highest `versionCode` on any track and builds one above it (pass
 `--version-code N` to override), runs `:app:bundleRelease`, refuses to continue unless the bundle
 is signed with the upload key (SHA-1 `CE:F7:…:7A:E9`), then hands the AAB, the R8 `mapping.txt`
-and the Croatian release notes from `store/release-notes/hr-HR.txt` (max 500 characters) to
+and the release notes in `store/release-notes/` (one file per language, max 500 characters) to
 `scripts/play_upload.py`, which talks to the Play Developer API and commits the release. On
 success it writes the shipped `versionCode` back into `gradle.properties` — commit that.
 
@@ -247,8 +247,8 @@ The rewrite changes what the app looks like, not what it does or what it can rea
   asks you to re-confirm the form on a major release — walk through it and submit it as-is.
 - **Screenshots, icon, feature graphic** — these **do** need replacing. Every screen was
   redesigned, so the 1.x screenshots no longer show the app anyone will install. Everything is
-  prepared under `store/`: seven framed 1080×1920 phone screenshots in `store/screenshots/`, the
-  1024×500 feature graphic, the 512×512 icon, and the listing copy with upload order in
+  prepared under `store/`: framed 1080×1920 phone screenshots and the
+  1024×500 feature graphic in `store/metadata/<locale>/images/`, the 512×512 icon, and the listing copy with upload order in
   `store/listing.md`. The unframed captures in `store/raw/` were taken from the release build on
   a Pixel 7 Pro emulator at its native 1440×3120 (19.5:9) with a demo-mode status bar. Do not
   force `wm size` to 9:16 — the squat display made the phone in the framed shots look wrong;
@@ -261,7 +261,7 @@ The rewrite changes what the app looks like, not what it does or what it can rea
   adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
   adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e fully true
   adb shell am broadcast -a com.android.systemui.demo -e command network -e mobile hide
-  adb exec-out screencap -p > store/raw/01-home.png
+  adb exec-out screencap -p > store/raw/hr/01-home.png
   ```
   (`-e command exit` puts the status bar back.) `python3 store/compose.py` rebuilds every framed
   asset from `store/raw/`, so recapture only the screens that changed.

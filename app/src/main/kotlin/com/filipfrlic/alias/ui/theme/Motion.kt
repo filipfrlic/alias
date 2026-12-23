@@ -9,7 +9,6 @@ import androidx.compose.animation.core.spring
 object Motion {
     const val Fast = 150
     const val Normal = 300
-    const val Slow = 500
 
     val Emphasized: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 

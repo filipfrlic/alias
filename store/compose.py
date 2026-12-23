@@ -1,10 +1,10 @@
-# Rebuilds store/screenshots, store/feature-graphic.png and store/icon-512.png from store/raw.
+# Rebuilds store/metadata/<locale>/images (from store/raw/<locale>) and store/icon-512.png.
 # Run from the repo root: python3 store/compose.py  (needs Pillow and rsvg-convert)
 import re, subprocess, os, tempfile
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 FONT = 'app/src/main/res/font/fredoka.ttf'
-RAW = 'store/raw'; OUT = 'store/screenshots'
+RAW = 'store/raw'
 BG0, BG1 = (15, 10, 30), (38, 27, 71)
 WHITE, MUTED, PRIMARY, GLOW = (245, 243, 255), (184, 176, 208), (124, 58, 237), (167, 139, 250)
 

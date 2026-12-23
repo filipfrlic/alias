@@ -139,12 +139,11 @@ Targets: 2.1 → first 10 ratings by mid-January; Phase 2 → ≥5× weekly inst
 - [x] 2.2.0 (versionCode 102) on the **internal** track
 - [x] 2.2.1 (versionCode 103) on the **internal** track: 2.2.0 plus always-light system-bar icons
       (they vanished on phones in light mode) (2026-12-06)
-- [x] 2.2.1 (103) promoted to production at 100 % (2026-12-06); pending Play review
+- [x] 2.2.1 (103) promoted to production at 100 % (2026-12-06); live on Play
 - [x] Four store listings (en-US, hr, sl, sr) plus hr screenshots/feature graphic sent for review
       (2026-12-06). Play's listing code for Croatian is `hr`, not `hr-HR` (release notes take either)
-- [ ] **Owner:** Settings → Pages → Source "GitHub Actions", then merge PR #1 to deploy the web version
-- [ ] **Owner:** native-speaker review of the Serbian and Slovenian lists (uncertain entries are
-      listed in `store/listings/sr.md` and `store/listings/sl.md`)
+- [ ] **Owner:** Settings → Pages → Source "GitHub Actions", then run the "Deploy web version" workflow
+- [x] Serbian and Slovenian word lists approved by the owner (2026-12-23)
 - [x] Localized screenshots and feature graphics per listing language (`store/metadata/<locale>/images`)
 - [ ] Next: Bosnian/Montenegrin
       UI strings, German, teacher outreach one-pager
