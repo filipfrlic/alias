@@ -1,0 +1,24 @@
+{
+ "languages": [
+  {
+   "code": "hr",
+   "name": "Hrvatski",
+   "count": 2202
+  },
+  {
+   "code": "sr",
+   "name": "Srpski",
+   "count": 2339
+  },
+  {
+   "code": "sl",
+   "name": "Slovenščina",
+   "count": 2207
+  },
+  {
+   "code": "en",
+   "name": "English",
+   "count": 1928
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+Alias sada govori srpski!
+
+• Više od 2200 srpskih reči u 20 kategorija: životinje, hrana i piće, zanimanja, praznici i običaji, filmovi i bajke, Srbija od Kalemegdana do Zlatibora i još mnogo toga
+• Ceo interfejs na srpskom
+• Zvučni signali: poslednjih pet sekundi otkucava, a kraj runde čuje ceo sto (isključuju se u podešavanjima)
+• Pozovite prijatelje QR kodom koji skeniraju telefonom
+• Podelite rezultat partije u grupnom četu
+
+Dobra zabava!

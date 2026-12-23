@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ (targetSdk 31+) backup and device-transfer rules.
+
+  Everything this app stores lives in DataStore under `datastore/`: the settings and the one
+  in-progress game. Neither belongs in a backup. A restored `.preferences_pb` is a file the running
+  app did not write — at best it drops a stranger's half-finished match onto a fresh install, at
+  worst it is a truncated or mismatched proto, which is exactly the corruption the stores now have
+  to handle. There is nothing to gain: the settings are four values with defaults and the saved game
+  is one evening's match.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="datastore/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="datastore/" />
+    </device-transfer>
+</data-extraction-rules>

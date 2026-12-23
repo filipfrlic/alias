@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Auto Backup rules for API 24-30; `data_extraction_rules.xml` supersedes this on API 31+.
+  See that file for why the DataStore directory is excluded.
+-->
+<full-backup-content>
+    <exclude domain="file" path="datastore/" />
+</full-backup-content>

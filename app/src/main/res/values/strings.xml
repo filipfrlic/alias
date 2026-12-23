@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Default (English) strings. Croatian, Serbian and Slovenian live in values-hr, values-sr and
+     values-sl; any other phone language falls back to this file. -->
+<resources>
+    <string name="app_name" translatable="false">Alias</string>
+    <string name="tagline">Word party game</string>
+
+    <string name="new_game">New game</string>
+    <string name="resume_game">Resume game</string>
+    <string name="teams">Teams</string>
+    <string name="add_team">Add team</string>
+    <string name="start_game">Start game</string>
+    <string name="settings">Settings</string>
+    <string name="points_to_win">Points to win</string>
+    <string name="round_duration">Round length</string>
+    <string name="skip_penalty">Penalty for skipping</string>
+    <string name="sound">Sound signals</string>
+    <string name="word_language">Word language</string>
+    <string name="custom_words">Your own words</string>
+    <string name="custom_words_hint">Type your own words or phrases, one per line: names, inside jokes, today\'s vocabulary. They are mixed in with the built-in words.</string>
+    <string name="custom_words_placeholder">Aunt Mary\nsummer at the lake\nphotosynthesis</string>
+    <string name="custom_words_only">Play with your own words only</string>
+    <string name="custom_words_only_needs">Your own words only (at least %1$d)</string>
+    <plurals name="custom_words_count">
+        <item quantity="one">%1$d word</item>
+        <item quantity="other">%1$d words</item>
+    </plurals>
+    <string name="save">Save</string>
+    <string name="explains">Explains</string>
+    <string name="guesses">Guesses</string>
+    <string name="go">Go</string>
+    <string name="skip">Skip</string>
+    <string name="correct">Correct</string>
+    <string name="round_over">Round over</string>
+    <string name="continue_">Continue</string>
+    <string name="review_empty">No words were played.</string>
+    <string name="game_over">Game over!</string>
+    <string name="winner">Winner</string>
+    <string name="rematch">Rematch (same teams)</string>
+    <string name="home">Home</string>
+    <string name="player_1">Player 1</string>
+    <string name="player_2">Player 2</string>
+    <string name="abandon_title">Quit the game?</string>
+    <string name="abandon_message">This game\'s progress will be lost.</string>
+    <string name="abandon_confirm">Yes, quit</string>
+    <string name="abandon_cancel">No</string>
+
+    <string name="round_n">Round %1$d</string>
+    <string name="seconds_format">%1$d s</string>
+    <!-- Announced by TalkBack for the countdown ring. -->
+    <plurals name="seconds_left">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <string name="default_team_name">Team %1$d</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_settings">Settings</string>
+    <string name="cd_remove_team">Remove team</string>
+    <string name="cd_abandon">Quit</string>
+    <string name="cd_decrease_points">Fewer points to win</string>
+    <string name="cd_increase_points">More points to win</string>
+    <string name="cd_decrease_seconds">Shorter rounds</string>
+    <string name="cd_increase_seconds">Longer rounds</string>
+
+    <!-- Sharing and invites -->
+    <string name="invite_friends">Invite friends</string>
+    <string name="invite_scan_hint">Let them scan the code with their phone camera. Alias is free and has no ads.</string>
+    <string name="share_link">Share link</string>
+    <string name="share_result">Share result</string>
+    <string name="share_chooser">Share via</string>
+    <string name="invite_share_text">Let\'s play Alias, the party word game! Free, no ads, works offline: %1$s</string>
+    <string name="result_winner">🏆 Alias winner: %1$s!</string>
+    <string name="result_no_winner">🎉 We just played a game of Alias!</string>
+    <string name="result_footer">Play it too, free and without ads: %1$s</string>
+    <string name="cd_qr">QR code to get Alias on Google Play</string>
+</resources>

@@ -1,0 +1,21 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build
+/app/build
+/captures
+.externalNativeBuild
+.cxx
+*.jks
+*.keystore
+!debug.keystore
+/.kotlin/
+.superpowers/
+.claude/worktrees/
+
+# Web build: screenshots written by web/tools/e2e.py
+web/screenshots/
+web/tools/__pycache__/
+__pycache__/
